@@ -43,6 +43,7 @@ class DesktopBrowser {
     this._usingProxy = globalProxyUsageEnabled;
     this._pids = new Set();
     this._browser = browser;
+    this.channel = 'nightly';
   }
 
   command () {

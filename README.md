@@ -1,6 +1,6 @@
 # More Privacy Tests
 
-This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares normal desktop windows on macOS. The nightly suite includes Ardia Nightly, Brave Nightly, Firefox Nightly, Helium Nightly (supplied separately) and Safari Technology Preview. See the [runner instructions](scripts/README.md).
+This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares Ardia, Brave, Firefox, Helium and Safari in standard macOS windows. Each browser uses the first available channel in this order — nightly, dev, beta, release. See the [runner instructions](scripts/README.md).
 
 ## ⚠️ WARNING ⚠️ ##
 

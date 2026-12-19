@@ -3,12 +3,13 @@ const fsPromises = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const minimist = require('minimist');
+const { execFileSync } = require('node:child_process');
 const { execSync, parseBrowserKey } = require('./utils');
-const { macOSdefaultBrowserSettings, defaultAppDirectory } = require('./desktop-constants');
+const { buildsFor, installedBuild, defaultAppDirectory } = require('./desktop-constants');
 
 const downloadFile = (url, destPath) => {
   if (new URL(url).protocol !== 'https:') throw new Error('Expected an HTTPS installer URL');
-  require('node:child_process').execFileSync('curl', [
+  execFileSync('curl', [
     '-L', '-f', '--http1.1', '--retry', '5', '--retry-all-errors', '--retry-delay', '2',
     '-C', '-', '-o', destPath, '--', url
   ]);
@@ -30,8 +31,23 @@ const resolvePageReleaseDmgUrl = ({ url }) => {
   throw new Error(`No DMG for macOS ${major} at ${url}`);
 };
 
-const getDmgUrl = ({ nightlyPageRelease, nightlyDmgUrl }) =>
-  nightlyPageRelease ? resolvePageReleaseDmgUrl(nightlyPageRelease) : nightlyDmgUrl;
+const releaseUrl = (browser, release, arch = process.arch) => {
+  const intel = arch === 'x64';
+  const suffix = browser === 'helium'
+    ? `_${intel ? 'x86_64' : 'arm64'}-macos.dmg`
+    : `Ardia-${release.tag_name.replace(/^v/, '')}${intel ? '-x86_64' : ''}.dmg`;
+  const asset = release.assets.find(item => item.name.endsWith(suffix));
+  if (!asset) throw new Error(`No ${arch} DMG in ${release.tag_name}`);
+  return asset.browser_download_url;
+};
+
+const getDmgUrl = (browser, build) => {
+  if (build.page) return resolvePageReleaseDmgUrl({ url: build.page });
+  if (!build.repo) return build.url;
+  const data = execFileSync('curl', ['-fsSL', `https://api.github.com/repos/${build.repo}/releases/latest`], { encoding: 'utf8' });
+  return releaseUrl(browser, JSON.parse(data));
+};
+
 const verifyInstaller = (installerPath, expectedKind) => {
   const { size } = fs.statSync(installerPath);
   if (size < 1024 * 1024) {
@@ -70,15 +86,15 @@ const findPkgInMount = (mountPoint) => {
   return null;
 };
 
-const installFromDmg = async (browserKey, installSettings) => {
-  const dmgPath = path.join(os.tmpdir(), `${browserKey}.dmg`);
+const installFromDmg = async (browserKey, build) => {
+  const dmgPath = path.join(os.tmpdir(), `${browserKey}-${build.channel}.dmg`);
   const mountPoint = path.join(os.tmpdir(), `${browserKey}_mount`);
   let mounted = false;
 
   await fsPromises.mkdir(mountPoint, { recursive: true });
 
   try {
-    const dmgUrl = getDmgUrl(installSettings);
+    const dmgUrl = getDmgUrl(browserKey, build);
     if (!dmgUrl) {
       throw new Error(`No DMG URL configured for "${browserKey}"`);
     }
@@ -89,27 +105,33 @@ const installFromDmg = async (browserKey, installSettings) => {
     execSync(`hdiutil attach "${dmgPath}" -nobrowse -mountpoint "${mountPoint}"`);
     mounted = true;
 
-    const destApp = path.join(defaultAppDirectory, `${installSettings.appName}.app`);
+    const directory = build.page ? defaultAppDirectory : path.join(defaultAppDirectory, 'PrivacyTests');
+    await fsPromises.mkdir(directory, { recursive: true });
+    const destApp = path.join(directory, `${build.name}.app`);
     // STP (and similar) ship a PKG inside the DMG rather than a drag-install .app.
     const pkgPath = findPkgInMount(mountPoint);
     if (pkgPath) {
-      if (fs.existsSync(destApp)) {
-        execSync(`sudo rm -rf "${destApp}"`);
-      }
+      if (!build.page) throw new Error('Unexpected package installer');
       execSync(`sudo installer -pkg "${pkgPath}" -target /`);
       if (!fs.existsSync(destApp)) {
         throw new Error(`PKG install did not create ${destApp}`);
       }
-      console.log(`Installed ${path.basename(destApp)} to ${defaultAppDirectory}`);
+      console.log(`Installed ${path.basename(destApp)} to ${directory}`);
       return;
     }
 
-    const appBundle = findAppBundle(mountPoint, installSettings.appName);
-    if (fs.existsSync(destApp)) {
-      execSync(`rm -rf "${destApp}"`);
+    const appBundle = findAppBundle(mountPoint, build.name);
+    const staged = await fsPromises.mkdtemp(path.join(directory, '.install-'));
+    try {
+      const copy = path.join(staged, build.name + '.app');
+      execFileSync('cp', ['-R', appBundle, copy]);
+      await fsPromises.access(path.join(copy, 'Contents', 'Info.plist'));
+      await fsPromises.rm(destApp, { recursive: true, force: true });
+      await fsPromises.rename(copy, destApp);
+    } finally {
+      await fsPromises.rm(staged, { recursive: true, force: true });
     }
-    execSync(`cp -R "${appBundle}" "${destApp}"`);
-    console.log(`Installed ${path.basename(destApp)} to ${defaultAppDirectory}`);
+    console.log(`Installed ${path.basename(destApp)} to ${directory}`);
   } finally {
     if (mounted) {
       execSync(`hdiutil detach "${mountPoint}" -quiet`);
@@ -118,25 +140,42 @@ const installFromDmg = async (browserKey, installSettings) => {
   }
 };
 
-const installBrowser = async browserKey => {
+const installBrowser = async (browserKey, install = installFromDmg, directory = defaultAppDirectory) => {
   const { browser } = parseBrowserKey(browserKey);
-  const settings = macOSdefaultBrowserSettings[browser];
-  if (browser === 'helium' && !settings.nightlyDmgUrl) {
-    const bundle = path.join(defaultAppDirectory, settings.name + '.app');
-    if (fs.existsSync(bundle)) return;
-    throw new Error(`Supply a nightly build at ${bundle} or set HELIUM_NIGHTLY_DMG_URL`);
+  const errors = [];
+  for (const build of buildsFor(browser)) {
+    try {
+      if (build.url || build.page || build.repo) await install(browser, build);
+    } catch (error) {
+      errors.push(error);
+      console.warn(`${browser} ${build.channel} unavailable: ${error.message}`);
+    }
+    // Prefer a locally supplied build or an existing installation when offline.
+    try {
+      const current = installedBuild(browser, directory);
+      if (current.channel === build.channel) {
+        console.log(`Selected ${current.name} (${current.channel})`);
+        return current;
+      }
+    } catch (error) {
+      errors.push(error);
+    }
   }
-  await installFromDmg(browserKey, { ...settings, appName: settings.name });
+  throw new AggregateError(errors, `No available build of ${browser}`);
 };
 
 const removeBrowser = (browserKey) => {
   const { browser } = parseBrowserKey(browserKey);
-  const appPath = path.join(defaultAppDirectory, macOSdefaultBrowserSettings[browser].name + '.app');
+  const build = installedBuild(browser);
+  if (build.directory === defaultAppDirectory) {
+    throw new Error(`Refusing to remove ${build.name} automatically`);
+  }
+  const appPath = path.join(build.directory, build.name + '.app');
   if (!fs.existsSync(appPath)) {
     throw new Error(`Browser "${browserKey}" is not installed at ${appPath}`);
   }
   fs.rmSync(appPath, { recursive: true });
-  console.log(`Removed ${path.basename(appPath)} from ${defaultAppDirectory}`);
+  console.log(`Removed ${path.basename(appPath)} from ${build.directory}`);
 };
 
 const main = async () => {
@@ -144,7 +183,7 @@ const main = async () => {
   const browserKeys = _;
   if (browserKeys.length === 0) {
     console.error('Usage: node desktop-install [--remove] <browser> [browser...]');
-    console.error('Examples: node desktop-install firefox  |  node desktop-install firefox-nightly');
+    console.error('Examples: node desktop-install firefox  |  node desktop-install ardia helium');
     process.exit(1);
   }
   for (const browserKey of browserKeys) {
@@ -162,3 +201,5 @@ if (require.main === module) {
     process.exit(1);
   });
 }
+
+module.exports = { installBrowser, releaseUrl };

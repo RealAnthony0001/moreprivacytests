@@ -35,7 +35,7 @@ const escapeHtml = str => str.replace(/[&<>'"]/g,
   }[tag]));
 
 // The names used by browser-logos for nightly browsers.
-const { macOSdefaultBrowserSettings } = require('./desktop-constants');
+const { macOSdefaultBrowserSettings, buildsFor } = require('./desktop-constants');
 const nightlyIconNames = {
   brave: 'brave-nightly',
   firefox: 'firefox-nightly',
@@ -43,8 +43,7 @@ const nightlyIconNames = {
 };
 
 // Returns a data: URI browser logo for the given browser.
-const browserLogoDataUri = _.memoize(browserName => {
-  const browserIconName = nightlyIconNames[browserName] ?? browserName;
+const browserLogoDataUri = _.memoize(browserIconName => {
   let iconUri;
   try {
     iconUri = dataUriFromFile(`node_modules/@browser-logos/${browserIconName}/${browserIconName}_128x128.png`);
@@ -150,20 +149,22 @@ const tooltipScript = `
 // and returns an HTML fragment that will serve as
 // the header for the column showing thoses tests.
 const resultsToDescription = ({
-  browser,
+  browser, channel,
   reportedVersion,
   os, os_version,
   prefs, extension
 }) => {
   const browserFinal = browser;
+  const preview = browser === 'safari' && channel === 'dev';
+  const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
   const browserVersionLong = reportedVersion;
   const browserVersionShort = dropMicroVersion(browserVersionLong) || '???';
   // const platformFinal = os;
   //  let platformVersionFinal = platformVersion || "";
   let finalText = `
   <span>
-    <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(browser)}" width="32" height="32"><br>
-    ${browserFinal}<br>
+    <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
+    ${browserFinal}<br>${preview ? 'Technology Preview' : channel || ''}<br>
     ${browserVersionShort}
   </span>`;
   if (prefs) {
@@ -421,12 +422,16 @@ const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, 
     }));
 
 // Reads in a file and parses it to a JSON object.
-const readNightlyResults = file => {
+const readDesktopResults = file => {
   const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const test of results.all_tests || []) {
+    if (!test.channel && test.nightly === true) test.channel = test.browser === 'safari' ? 'dev' : 'nightly';
+  }
   if (results.platform !== 'Desktop' || !results.all_tests?.length ||
-      results.all_tests.some(test => test.nightly !== true || test.incognito || test.tor ||
-        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser))) {
-    throw new Error(`Expected normal-window desktop nightly results in ${file}`);
+      results.all_tests.some(test => test.incognito || test.tor ||
+        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser) ||
+        !buildsFor(test.browser).some(build => build.channel === test.channel))) {
+    throw new Error(`Expected normal-window desktop results in ${file}`);
   }
   return results;
 };
@@ -549,7 +554,7 @@ const aggregateRepeatedTrials = (results) => {
 };
 
 const getMergedResults = (dataFiles) => {
-  const resultItems = dataFiles.map(readNightlyResults);
+  const resultItems = dataFiles.map(readDesktopResults);
   const finalResults = resultItems[0];
   for (const resultItem of resultItems.slice(1)) {
     finalResults.all_tests = finalResults.all_tests.concat(resultItem.all_tests);
@@ -558,7 +563,7 @@ const getMergedResults = (dataFiles) => {
 };
 
 const createTitle = ({ timeStarted }) =>
-  `Nightly desktop browser privacy tests · ${new Date(timeStarted).getFullYear()}`;
+  `Desktop browser privacy tests · ${new Date(timeStarted).getFullYear()}`;
 
 const renderPage = async ({ dataFiles, aggregate }) => {
   const resultsFilesJSON = (dataFiles && dataFiles.length > 0) ? dataFiles : [latestResultsFile('../results')];
@@ -577,7 +582,7 @@ const renderPage = async ({ dataFiles, aggregate }) => {
   const basename = path.basename(resultsFilesJSON[0]);
   const extensions = basename.startsWith('extensions') ||
     results.all_tests.some(t => t.extension);
-  const tableTitle = extensions ? 'Nightly browser extensions' : 'Nightly Builds';
+  const tableTitle = extensions ? 'Browser extensions' : 'Desktop Browsers';
   const content = await contentPage({
     title: createTitle(processedResults),
     tableTitle,
@@ -628,4 +633,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { render, contentPage, readNightlyResults };
+module.exports = { render, contentPage, readDesktopResults };

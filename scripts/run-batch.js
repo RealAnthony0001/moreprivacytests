@@ -1,7 +1,7 @@
 // Run privacy tests for a list of browsers with repeats, then merge
 // results and render a single platform HTML page.
 //
-// node run-batch --browsers=brave-nightly,firefox-nightly --repeats=5
+// node run-batch --browsers=brave,firefox --repeats=5
 
 const fs = require('fs');
 const path = require('node:path');
@@ -12,7 +12,7 @@ const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 
 const { parseBrowserKey } = require('./utils');
 
-const DEFAULT_BROWSERS = Object.keys(macOSdefaultBrowserSettings).map(name => name + '-nightly');
+const DEFAULT_BROWSERS = Object.keys(macOSdefaultBrowserSettings);
 
 const PASSTHROUGH_FLAGS = [
   'categories', 'skip', 'hurry', 'debug', 'app-dir'
@@ -42,13 +42,13 @@ const parseArgs = () => {
     console.error(`Unknown flag(s): ${unknownFlags.map((f) => `--${f}`).join(', ')}`);
     process.exit(1);
   }
-  const platform = 'nightly';
+  const platform = 'desktop';
   const outDir = args['out-dir'] || path.join('..', 'artifacts', platform);
 
   const browsers = args.browsers
     ? String(args.browsers).split(',').map(s => s.trim()).filter(Boolean)
     : DEFAULT_BROWSERS;
-  const keys = browsers.map(key => parseBrowserKey(key).browser + '-nightly');
+  const keys = browsers.map(key => parseBrowserKey(key).browser);
   const repeats = Number(args.repeats);
   if (!Number.isInteger(repeats) || repeats < 1) {
     throw new Error('--repeats must be a positive integer');

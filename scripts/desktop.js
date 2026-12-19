@@ -4,7 +4,7 @@ const { join: joinDir } = require('path');
 const { exec, execSync, execAsync, sleepMs, browserProfilePath, killProcessesWithPattern } = require('./utils');
 const systemNetworkSettings = require('./system-network-settings');
 const path = require('node:path');
-const { macOSdefaultBrowserSettings, defaultAppDirectory } = require('./desktop-constants');
+const { macOSdefaultBrowserSettings, installedBuild } = require('./desktop-constants');
 const { validateExtensionId, writeExternalExtension, enableInstalledExtension } = require('./chrome-extension');
 
 const defaultBinaryPath = 'Contents/MacOS';
@@ -15,11 +15,10 @@ const profileFlags = {
   safari: undefined
 };
 
-const browserPath = ({ browser, appDir }) => {
-  const browserValues = macOSdefaultBrowserSettings[browser];
+const browserPath = browserValues => {
   const binaryName = browserValues.binaryName ?? browserValues.name;
   const appName = browserValues.name;
-  const appDirFinal = appDir ?? defaultAppDirectory;
+  const appDirFinal = browserValues.directory;
   const fullBinaryPath = joinDir(appDirFinal, `${appName}.app`, defaultBinaryPath);
   const executablePath1 = joinDir(fullBinaryPath, binaryName);
   const executablePath2 = joinDir(fullBinaryPath, appName);
@@ -69,8 +68,8 @@ const fixFirefoxPreferences = async (file) => {
   console.log('fixed Firefox preferences in', file);
 };
 
-const fixSafari = () => {
-  const name = 'SafariTechnologyPreview';
+const fixSafari = channel => {
+  const name = channel === 'dev' ? 'SafariTechnologyPreview' : 'Safari';
   execSync(`defaults write com.apple.${name} AlwaysRestoreSessionAtLaunch -bool false`);
   execSync(`defaults write com.apple.${name} OpenPrivateWindowWhenNotRestoringSessionAtLaunch -bool false`);
 };
@@ -79,7 +78,8 @@ const fixSafari = () => {
 class DesktopBrowser {
   constructor ({ browser, executablePath, appDir, extension }) {
     Object.assign(this, { browser });
-    this._defaults = macOSdefaultBrowserSettings[browser];
+    this._defaults = { ...macOSdefaultBrowserSettings[browser], ...installedBuild(browser, appDir) };
+    this.channel = this._defaults.channel;
     this._extensionId = extension ? validateExtensionId(extension) : undefined;
     this._extensionAcknowledged = false;
     if (this._extensionId && this._defaults.basedOn !== 'chromium') {
@@ -87,14 +87,14 @@ class DesktopBrowser {
         `--extension requires a Chromium-based browser such as Brave (got ${browser}).`);
     }
     this._version = undefined;
-    this._path = executablePath ?? browserPath({ browser, appDir });
+    this._path = executablePath ?? browserPath(this._defaults);
     this._appPath = this._path.split('.app')[0] + '.app';
     this._appName = this._defaults.name;
     const profileCommand = profileFlags[this._defaults.basedOn];
-    this._profilePath = profileCommand ? browserProfilePath(browser) : undefined;
+    this._profilePath = profileCommand ? browserProfilePath(browser, this.channel) : undefined;
     if (browser === 'ardia') {
       // Ardia uses its own profile root and macOS URL dispatch.
-      this._profilePath = browserProfilePath(browser);
+      this._profilePath = browserProfilePath(browser, this.channel);
       this._openUrlCommand = `open -a "${this._appPath}"`;
       this._launchCommand = `${this._openUrlCommand} --env ARDIA_DATA_DIR="${this._profilePath}"`;
     } else if (this._defaults.useOpen) {
@@ -105,7 +105,7 @@ class DesktopBrowser {
       const flags = `${profileCommand}"${this._profilePath}"`;
       this._command = `"${this._path}" ${flags}`.trim();
     }
-    this._processName = this._defaults.name + '[.]app/Contents/';
+    this._processName = this._appPath.replaceAll('.', '[.]') + '/Contents/';
   }
 
   // Returns matching process lines (empty if none). Logs pgrep output.
@@ -148,7 +148,7 @@ class DesktopBrowser {
       await fixFirefoxPreferences(path.join(this._profilePath, 'prefs.js'));
     }
     if (this.browser === 'safari') {
-      fixSafari();
+      fixSafari(this.channel);
     }
     // After a clean wipe, and again on every relaunch. Chrome installs from
     // this file once and keeps the extension's state while the file remains.
@@ -233,7 +233,7 @@ class DesktopBrowser {
       await this._forceKill();
     } else {
       try {
-        await execAsync(`osascript -e 'quit app "${this._appName}"'`);
+        await execAsync(`osascript -e 'quit app "${this._appPath}"'`);
       } catch (e) {
         const detail = String(e.stderr ?? e.message);
         // (-600) = app not running. Anything else (e.g. AppleEvent timeout
@@ -322,7 +322,14 @@ class DesktopBrowser {
   }
 
   static killAll (browserNames) {
-    const appNames = browserNames.map(name => macOSdefaultBrowserSettings[name].name + '[.]app/Contents/');
+    const appNames = browserNames.flatMap(browser => {
+      try {
+        return [new DesktopBrowser({ browser })._processName];
+      } catch {
+        return [];
+      }
+    });
+    if (!appNames.length) return;
     console.log(appNames);
     killProcessesWithPattern(appNames.join('|'));
   }

@@ -1,9 +1,9 @@
 // # test.js: Runs privacy tests on browsers
 //
 // Usage: `node test --browser=firefox --out=../firefox.json`
-//        `node test --browser=firefox-nightly --out=../firefox-nightly.json`
-//        `node test --browser=brave-nightly --extension=<store id> --out=../brave-nightly.json`
-//        `node test --browser=brave-nightly --runner=macos-26 --out=../brave-nightly.json`
+//        `node test --browser=firefox --out=../firefox.json`
+//        `node test --browser=brave --extension=<store id> --out=../brave.json`
+//        `node test --browser=brave --runner=macos-26 --out=../brave.json`
 
 // ## imports
 
@@ -662,10 +662,10 @@ const runTests = async (
         ...testResultsSettingsFingerprint?.settings_fingerprinting
       };
     }
-    const { browser, nightly, extension } = browserSpec;
+    const { browser, extension } = browserSpec;
     const allTests = [{
       browser,
-      nightly,
+      channel: browserSession.browser.channel,
       extension,
       testResults,
       timeStarted,
@@ -737,11 +737,10 @@ const readConfig = (commandLineData) => {
   delete commandLineData._;
   const config = Object.assign({}, defaultConfig, commandLineData);
   const flags = ['browser', 'out', 'filename', 'runner', 'app-dir', 'extension', 'categories', 'skip',
-    'nightly', 'debug', 'kill', 'aggregate', 'hurry', 'versions', 'version'];
+    'debug', 'kill', 'aggregate', 'hurry', 'versions', 'version'];
   for (const key of Object.keys(config)) {
     if (!flags.includes(key)) throw new Error(`Unknown flag: --${key}`);
   }
-  if ('nightly' in config && !coerceBoolean(config.nightly)) throw new Error('Only nightly builds are supported');
   for (const key of ['debug', 'kill', 'aggregate', 'hurry', 'versions', 'version']) {
     if (key in config) {
       config[key] = coerceBoolean(config[key]);
@@ -750,7 +749,7 @@ const readConfig = (commandLineData) => {
   if (config.browser) {
     config.browser = parseBrowserKey(config.browser).browser;
   } else if (!config.kill && !config.version && !config.versions) {
-    throw new Error('A browser is required (--browser=firefox-nightly)');
+    throw new Error('A browser is required (--browser=firefox)');
   }
   if (config.extension) {
     config.extension = validateExtensionId(config.extension);
@@ -781,7 +780,6 @@ const readConfig = (commandLineData) => {
 
 const configToBrowserSpec = (config) => ({
   browser: config.browser,
-  nightly: true,
   appDir: config['app-dir'],
   extension: config.extension
 });
@@ -823,7 +821,7 @@ const showVersions = async (config) => {
   const versionData = await Promise.all(browserSpecs.map(async browserSpec => {
     const browserObject = createBrowserObject(browserSpec);
     const version = await browserObject.version();
-    return { name: browserSpec.browser, version };
+    return { name: `${browserSpec.browser} (${browserObject.channel})`, version };
   }));
   const versionDataSorted = versionData.sort((a, b) => a.name < b.name ? -1 : 1);
   for (const { name, version } of versionDataSorted) {

@@ -34,13 +34,10 @@ const readBrowserVersionsFromNodes = (pageNodes) =>
     .slice(1)
     .map(x => {
       const chunks = x.innerText.trim().split(/\s+/);
-      let name = chunks[0];
-      const version = chunks[1];
-      const windowType = chunks[2] ? chunks[2].toLowerCase() : undefined;
-      if (windowType === 'tor') {
-        name += '-tor';
-      }
-      return [name, version];
+      const [name, channel, version] = chunks;
+      if (channel === 'Technology' && version === 'Preview') return [name + '-dev', chunks[3]];
+      if (['nightly', 'dev', 'beta', 'release'].includes(channel)) return [name + '-' + channel, version];
+      return [name, channel];
     }));
 
 const readIssueNumberFromNodes = (pageNodes) => {
@@ -95,7 +92,8 @@ const printComparison = async (inputFiles1, inputFiles2) => {
   return results;
 };
 
-const standardFiles = ['nightly'];
+const { getWebsiteDir } = require('./website-dir');
+const standardFiles = ['desktop'];
 
 const compareResults = async (dateString) => {
   const resultsPath = path.join('../results/', dateString);
@@ -103,9 +101,14 @@ const compareResults = async (dateString) => {
   for (const standardFile of standardFiles) {
     const filename = `${standardFile}.html`;
     console.log(`Checking ${filename}...`);
-    comparison[standardFile] =
-      await comparePages(`https://privacytests.org/${filename}`,
-        path.join(resultsPath, filename));
+    const previous = path.join(getWebsiteDir(), filename);
+    try {
+      await fsPromises.access(previous);
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    comparison[standardFile] = await comparePages(previous, path.join(resultsPath, filename)) || {};
   }
   return comparison;
 };

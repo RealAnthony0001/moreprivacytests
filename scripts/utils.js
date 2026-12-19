@@ -79,14 +79,14 @@ const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 const parseBrowserKey = key => {
   const browser = String(key).replace(/-nightly$/, '');
   if (!Object.hasOwn(macOSdefaultBrowserSettings, browser)) {
-    throw new Error(`Unknown nightly browser: ${key}`);
+    throw new Error(`Unknown browser: ${key}`);
   }
-  return { browser, nightly: true };
+  return { browser };
 };
 
 // Browser profiles live under the system temp dir
-const browserProfilePath = (browser) => {
-  const name = `${browser}_nightly_profile`;
+const browserProfilePath = (browser, channel = 'nightly') => {
+  const name = `${browser}_${channel}_profile`;
   return path.join(os.tmpdir(), 'privacytests.org', 'profiles', name);
 };
 

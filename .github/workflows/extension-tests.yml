@@ -30,18 +30,18 @@ jobs:
           - { id: 3, runner: macos-15-intel }
           - { id: 4, runner: macos-15-intel }
           - { id: 5, runner: macos-26 }
-        # Brave Nightly plus privacy extensions (Web Store ids).
+        # Brave plus privacy extensions (Web Store ids).
         config:
-          - { slug: brave-nightly, extension: '' }
-          - { slug: brave-nightly-ubol, extension: ddkjiahejlhfcafbddmgiahcphecmpfh }
-          - { slug: brave-nightly-adguard, extension: bgnkhhnnamicmpeenaelnjfhikgbkllg }
-          - { slug: brave-nightly-ghostery, extension: mlomiejdfkolichcflejclcbmpeaniij }
-          - { slug: brave-nightly-ddg, extension: bkdgflcldnnnapblkhphbgpggdiikppg }
-          - { slug: brave-nightly-adblock, extension: gighmmpiobklfepjocnamgkkbiglidom }
-          - { slug: brave-nightly-abp, extension: cfhdojbkjhnklbpkdaibdccddilifddb }
-          - { slug: brave-nightly-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
-          - { slug: brave-nightly-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
-          - { slug: brave-nightly-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
+          - { slug: brave, extension: '' }
+          - { slug: brave-ubol, extension: ddkjiahejlhfcafbddmgiahcphecmpfh }
+          - { slug: brave-adguard, extension: bgnkhhnnamicmpeenaelnjfhikgbkllg }
+          - { slug: brave-ghostery, extension: mlomiejdfkolichcflejclcbmpeaniij }
+          - { slug: brave-ddg, extension: bkdgflcldnnnapblkhphbgpggdiikppg }
+          - { slug: brave-adblock, extension: gighmmpiobklfepjocnamgkkbiglidom }
+          - { slug: brave-abp, extension: cfhdojbkjhnklbpkdaibdccddilifddb }
+          - { slug: brave-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
+          - { slug: brave-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
+          - { slug: brave-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
     runs-on: ${{ matrix.repetitions.runner }}
     defaults:
       run:
@@ -52,8 +52,8 @@ jobs:
 
       - uses: ./.github/actions/macos-test-setup
 
-      - name: Install Brave Nightly
-        run: node desktop-install brave-nightly
+      - name: Install Brave
+        run: node desktop-install brave
 
       - name: Start DNS monitor
         run: sudo node monitor-dns.js &
@@ -66,7 +66,7 @@ jobs:
           if [ -n "${{ matrix.config.extension }}" ]; then
             EXTENSION_FLAG="--extension=${{ matrix.config.extension }}"
           fi
-          node test --browser=brave-nightly ${EXTENSION_FLAG} \
+          node test --browser=brave ${EXTENSION_FLAG} \
             --runner=${{ matrix.repetitions.runner }} \
             --out=../${RESULT_FILE}.json
         timeout-minutes: 30

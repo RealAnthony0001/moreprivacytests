@@ -1,0 +1,89 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { parseBrowserKey } = require('./utils');
+const { DEFAULT_BROWSERS } = require('./run-batch');
+const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
+const { DesktopBrowser } = require('./desktop');
+const { installBrowser, releaseUrl } = require('./desktop-install');
+
+const temporaryDirectory = t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'channel-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  return dir;
+};
+
+const addApp = (dir, name) => {
+  const contents = path.join(dir, name + '.app', 'Contents');
+  fs.mkdirSync(contents, { recursive: true });
+  fs.writeFileSync(path.join(contents, 'Info.plist'), '');
+};
+
+test('only the five desktop browsers are selected', () => {
+  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'brave', 'firefox', 'helium', 'safari']);
+  assert.throws(() => parseBrowserKey('chrome-nightly'));
+  const desktop = DEFAULT_BROWSERS.map(key => key + '-1.json');
+  assert.deepEqual(bucketFiles([...desktop, 'brave-private-2.json',
+    'ios-safari-nightly-1.json', 'chrome-nightly-1.json']), { desktop });
+});
+
+test('install and launch use the same channel order', async t => {
+  const order = ['nightly', 'dev', 'beta', 'release'];
+  for (const channel of order) {
+    const dir = temporaryDirectory(t);
+    const attempts = [];
+    const install = async (browser, build) => {
+      attempts.push(build.channel);
+      if (build.channel !== channel) throw new Error('Unavailable');
+      addApp(dir, build.name);
+    };
+    const selected = await installBrowser('firefox', install, dir);
+    assert.deepEqual(attempts, order.slice(0, order.indexOf(channel) + 1));
+    assert.equal(selected.channel, channel);
+    addApp(dir, 'Firefox');
+    const app = new DesktopBrowser({ browser: 'firefox', appDir: dir });
+    assert.equal(app.channel, channel);
+    assert.ok(app._profilePath.includes(channel));
+  }
+});
+
+test('select the correct architecture for GitHub downloads', () => {
+  for (const [browser, names] of [
+    ['helium', ['helium_1_arm64-macos.dmg', 'helium_1_x86_64-macos.dmg']],
+    ['ardia', ['Ardia-1.dmg', 'Ardia-1-x86_64.dmg']]
+  ]) {
+    const assets = names.map(name => ({ name, browser_download_url: name }));
+    const release = { tag_name: 'v1', assets };
+    assert.equal(releaseUrl(browser, release, 'arm64'), names[0]);
+    assert.equal(releaseUrl(browser, release, 'x64'), names[1]);
+  }
+});
+
+test('prefer local Helium nightly and Safari Technology Preview when present', t => {
+  const appDir = temporaryDirectory(t);
+  for (const [browser, name, channel] of [
+    ['helium', 'Helium', 'beta'], ['helium', 'Helium Dev', 'dev'], ['helium', 'Helium Nightly', 'nightly'],
+    ['safari', 'Safari', 'release'], ['safari', 'Safari Technology Preview', 'dev']
+  ]) {
+    addApp(appDir, name);
+    assert.equal(new DesktopBrowser({ browser, appDir }).channel, channel);
+  }
+});
+
+test('keep different channels separate and reject unsupported results', t => {
+  const dir = temporaryDirectory(t);
+  const files = [1, 2].map(n => path.join(dir, 'firefox-' + n + '.json'));
+  const trial = { browser: 'firefox', channel: 'nightly', reportedVersion: '1' };
+  const write = (file, platform, extra) =>
+    fs.writeFileSync(file, JSON.stringify({ platform, all_tests: [{ ...trial, ...extra }] }));
+  write(files[0], 'Desktop');
+  write(files[1], 'Desktop', { channel: 'beta', reportedVersion: '2' });
+  assert.deepEqual(removeMinorityVersions(files), files);
+  for (const [platform, extra] of [['Android', {}], ['iOS', {}], ['Desktop', { incognito: true }],
+    ['Desktop', { tor: true }], ['Desktop', { channel: 'other' }], ['Desktop', { browser: 'chrome' }]]) {
+    write(files[1], platform, extra);
+    assert.throws(() => removeMinorityVersions(files), /Expected normal-window/);
+  }
+});

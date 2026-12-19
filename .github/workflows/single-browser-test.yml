@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       browser:
-        description: Nightly browser
+        description: Desktop browser
         required: true
         type: choice
         options:
-          - ardia-nightly
-          - brave-nightly
-          - firefox-nightly
-          - helium-nightly
-          - safari-nightly
-        default: brave-nightly
+          - ardia
+          - brave
+          - firefox
+          - helium
+          - safari
+        default: brave
       runners:
         description: Desktop runners
         required: true
@@ -44,6 +44,8 @@ on:
 
 env:
   CI: true
+  HELIUM_RELEASE_DMG_URL: ${{ vars.HELIUM_RELEASE_DMG_URL }}
+  HELIUM_DEV_DMG_URL: ${{ vars.HELIUM_DEV_DMG_URL }}
   HELIUM_NIGHTLY_DMG_URL: ${{ vars.HELIUM_NIGHTLY_DMG_URL }}
   GITHUB_TOKEN: ${{ github.token }}
   # capture-website pulls in puppeteer; CI doesn't generate previews, so skip its Chrome download.

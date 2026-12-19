@@ -7,6 +7,8 @@ on:
 
 env:
   CI: true
+  HELIUM_RELEASE_DMG_URL: ${{ vars.HELIUM_RELEASE_DMG_URL }}
+  HELIUM_DEV_DMG_URL: ${{ vars.HELIUM_DEV_DMG_URL }}
   HELIUM_NIGHTLY_DMG_URL: ${{ vars.HELIUM_NIGHTLY_DMG_URL }}
   GITHUB_TOKEN: ${{ github.token }}
   # capture-website pulls in puppeteer; CI doesn't generate previews, so skip its Chrome download.
@@ -23,10 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: >-
-          ${{ fromJSON(vars.HELIUM_NIGHTLY_DMG_URL &&
-          '["ardia-nightly","brave-nightly","firefox-nightly","helium-nightly","safari-nightly"]' ||
-          '["ardia-nightly","brave-nightly","firefox-nightly","safari-nightly"]') }}
+        browser: [ardia, brave, firefox, helium, safari]
         # Five env diversity slots (OS × arch), still numbered 1–5 so
         # render-multiple can aggregate them like prior same-host repetitions.
         # Slot 5 is a second macos-26 run for same-env flake signal.
@@ -36,13 +35,6 @@ jobs:
           - { id: 3, runner: macos-26-intel }
           - { id: 4, runner: macos-15-intel }
           - { id: 5, runner: macos-26 }
-        exclude:
-          # STP currently ships only for macOS 26+ (arm + intel still give
-          # two SKUs for device fingerprinting).
-          - browser: safari-nightly
-            repetitions: { id: 2, runner: macos-15 }
-          - browser: safari-nightly
-            repetitions: { id: 4, runner: macos-15-intel }
     runs-on: ${{ matrix.repetitions.runner }}
     defaults:
       run:
@@ -83,5 +75,5 @@ jobs:
     with:
       artifact-name: rendered-pages
       paths: |
-        nightly.html
-        nightly.json
+        desktop.html
+        desktop.json

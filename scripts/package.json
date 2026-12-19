@@ -4,8 +4,11 @@
   "description": "measure and compare the privacy of different browsers",
   "main": "index.js",
   "dependencies": {
+    "@browser-logos/brave": "^3.0.13",
     "@browser-logos/brave-nightly": "^1.0.5",
+    "@browser-logos/firefox": "^3.0.10",
     "@browser-logos/firefox-nightly": "^3.0.6",
+    "@browser-logos/safari": "^2.1.0",
     "@browser-logos/safari-technology-preview": "^2.0.2",
     "capture-website": "^4.2.0",
     "clean-html": "^2.0.1",

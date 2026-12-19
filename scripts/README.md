@@ -1,4 +1,4 @@
-# Nightly desktop tests
+# Desktop tests
 
 Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
 
@@ -11,19 +11,22 @@ mkcert -install
 sh updates.sh
 ```
 
-The installer downloads [Ardia Nightly](https://ardia.dev/nightly) for the host architecture and copies the bundle to `Ardia Nightly.app` so it can coexist with `Ardia.app`. Ardia uses its own test profile via `ARDIA_DATA_DIR`.
+Run `sh updates.sh` before testing to fetch the latest available build of each browser. The installer and runner prefer nightly, then dev, beta and release. A local build can satisfy a channel if its download fails. The runner itself uses installed apps only. Downloaded copies go in `/Applications/PrivacyTests`; Apple installs Safari Technology Preview in `/Applications`.
 
-Supply a trusted nightly build as `/Applications/Helium Nightly.app` or set `HELIUM_NIGHTLY_DMG_URL` to an HTTPS DMG URL before running `sh updates.sh`. The build source is your responsibility. The installer cannot verify the channel of a custom build. Scheduled CI includes Helium when the same repository variable is set. Use a universal DMG for both architectures. Without Helium, select `--browsers=ardia,brave,firefox,safari` locally.
+- Ardia defaults to Nightly and falls back to release.
+- Brave and Firefox try all four channels. Firefox Developer Edition counts as dev.
+- [Helium](https://helium.computer/) currently distributes its public build as beta. Its latest macOS DMG is selected by CPU architecture. Optional trusted HTTPS overrides are `HELIUM_NIGHTLY_DMG_URL`, `HELIUM_DEV_DMG_URL` and `HELIUM_RELEASE_DMG_URL`. A local Helium Nightly.app or Helium Dev.app also takes priority.
+- Safari Technology Preview counts as dev. If unavailable, the runner uses the system Safari version. Both use the test account's own profile.
 
 Start `sudo node monitor-dns.js` in another terminal for the DNS tests. Use `--skip=dns` to omit them. Set `CI=true` to skip opening reports and generating screenshots with Puppeteer.
 
 ```sh
 mkdir -p ../results
-CI=true node test --browser=firefox-nightly --out=../results/firefox-nightly-1.json
+CI=true node test --browser=firefox --out=../results/firefox-1.json
 CI=true node run-batch --repeats=1
-CI=true node run-batch --browsers=brave-nightly,safari-nightly --repeats=3
+CI=true node run-batch --browsers=brave,safari --repeats=3
 ```
 
-The default batch runs five trials per browser and writes nightly.json and nightly.html under ../artifacts/nightly. Bare browser names also select nightly builds. Safari uses Technology Preview, following upstream. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
+The default batch runs five trials per browser and writes desktop.json and desktop.html under ../artifacts/desktop. Each trial records its channel and version. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
 
-To combine separate trial files named like firefox-nightly-1.json, run `CI=true node render-multiple --dir=../artifacts --out-dir=..`. Keep the original JSON files for reproducibility.
+To combine separate trial files named like firefox-1.json, run `CI=true node render-multiple --dir=../artifacts --out-dir=..`. Keep the original JSON files for reproducibility.

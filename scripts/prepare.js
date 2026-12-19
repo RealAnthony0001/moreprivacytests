@@ -8,7 +8,7 @@ const { getWebsiteDir } = require('./website-dir.js');
 const minimist = require('minimist');
 
 // Constants
-const reportFiles = ['nightly.html', 'nightly.json', 'nightly-preview.png'];
+const reportFiles = ['desktop.html', 'desktop.json', 'desktop-preview.png'];
 
 // Ensure a directory exists.
 const createDir = (path) => {
@@ -33,7 +33,7 @@ const gitAdd = (dir, filename) => {
   console.log(command);
 };
 
-// Copy only the nightly report from src dir to dest dir
+// Copy only the desktop report from src dir to dest dir
 // and `git add` them.
 const copyDirFilesAndGitAdd = (src, dest, filenames) => {
   const files = fs.readdirSync(src);
@@ -52,7 +52,7 @@ const titleCase = (str) => str.replace(/(^|\s)\S/g, t => t.toUpperCase());
 
 const readBrowserVersions = (issueNumber) => {
   const platformToDataFile = {
-    desktop: 'nightly.json'
+    desktop: 'desktop.json'
   };
   const browserVersions = {};
   for (const platform of Object.keys(platformToDataFile)) {
@@ -62,7 +62,8 @@ const readBrowserVersions = (issueNumber) => {
     browserVersions[platform] = {};
     for (const test of data.all_tests) {
       if (test && test.browser !== undefined) {
-        browserVersions[platform][test.browser] = shortVersion(test.reportedVersion);
+        const key = [test.browser, test.channel].filter(Boolean).join(' ');
+        browserVersions[platform][key] = shortVersion(test.reportedVersion);
       }
     }
   }
@@ -104,7 +105,7 @@ const diffBrowserLists = (issueNumber1, issueNumber2) => {
 const latestNews = ({ issueNumber, date, desktop }) => {
   const formattedDate =
     `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
-  let latestNewsString = `## [Issue ${issueNumber}](/archive/issue${issueNumber}/nightly): ${formattedDate}\n\n`;
+  let latestNewsString = `## [Issue ${issueNumber}](/archive/issue${issueNumber}/desktop): ${formattedDate}\n\n`;
   if (desktop.length > 0) {
     latestNewsString += '### New browser versions\n\n';
     latestNewsString += `On Desktop:\n${desktop}\n`;

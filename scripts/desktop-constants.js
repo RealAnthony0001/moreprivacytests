@@ -1,40 +1,81 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
+const defaultAppDirectory = '/Applications';
+const channels = ['nightly', 'dev', 'beta', 'release'];
+const firefox = product => `https://download.mozilla.org/?product=${product}-latest-ssl&os=osx&lang=en-US`;
+const brave = channel => `https://laptop-updates.brave.com/latest/osx/${channel}`;
+
 const macOSdefaultBrowserSettings = {
   ardia: {
-    name: 'Ardia Nightly',
     binaryName: 'ardia',
     basedOn: 'ardia',
     useOpen: true,
     postLaunchDelay: 5000,
-    nightlyDmgUrl: process.arch === 'arm64' ? 'https://ardia.dev/nightly' : 'https://ardia.dev/nightly-intel'
+    builds: {
+      nightly: { name: 'Ardia Nightly', url: process.arch === 'arm64' ? 'https://ardia.dev/nightly' : 'https://ardia.dev/nightly-intel' },
+      release: { name: 'Ardia', repo: 'ardia-browser/ardia' }
+    }
   },
   brave: {
-    name: 'Brave Browser Nightly',
     usePkill: true,
     basedOn: 'chromium',
-    nightlyDmgUrl: 'https://laptop-updates.brave.com/latest/osx/nightly'
+    builds: {
+      nightly: { name: 'Brave Browser Nightly', url: brave('nightly') },
+      dev: { name: 'Brave Browser Dev', url: brave('dev') },
+      beta: { name: 'Brave Browser Beta', url: brave('beta') },
+      release: { name: 'Brave Browser', url: brave('release') }
+    }
   },
   firefox: {
-    name: 'Firefox Nightly',
     binaryName: 'firefox',
     basedOn: 'firefox',
     env: { MOZ_DISABLE_AUTO_SAFE_MODE: '1', MOZ_CRASHREPORTER_DISABLE: '1' },
-    nightlyDmgUrl: 'https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=osx&lang=en-US',
-    postLaunchDelay: 5000
+    postLaunchDelay: 5000,
+    builds: {
+      nightly: { name: 'Firefox Nightly', url: firefox('firefox-nightly') },
+      dev: { name: 'Firefox Developer Edition', url: firefox('firefox-devedition') },
+      beta: { name: 'Firefox Beta', url: firefox('firefox-beta') },
+      release: { name: 'Firefox', url: firefox('firefox') }
+    }
   },
   helium: {
-    name: 'Helium Nightly',
     binaryName: 'Helium',
     basedOn: 'chromium',
-    nightlyDmgUrl: process.env.HELIUM_NIGHTLY_DMG_URL
+    builds: {
+      nightly: { name: 'Helium Nightly', url: process.env.HELIUM_NIGHTLY_DMG_URL },
+      dev: { name: 'Helium Dev', url: process.env.HELIUM_DEV_DMG_URL },
+      beta: { name: 'Helium Beta', repo: 'imputnet/helium-macos', installedName: 'Helium' },
+      release: { name: 'Helium Release', url: process.env.HELIUM_RELEASE_DMG_URL }
+    }
   },
   safari: {
-    name: 'Safari Technology Preview',
     useOpen: true,
     basedOn: 'safari',
-    nightlyPageRelease: { url: 'https://developer.apple.com/safari/resources/' }
+    builds: {
+      dev: { name: 'Safari Technology Preview', page: 'https://developer.apple.com/safari/resources/' },
+      release: { name: 'Safari', system: true }
+    }
   }
 };
 
-const defaultAppDirectory = '/Applications';
+const buildsFor = browser => {
+  const { builds } = macOSdefaultBrowserSettings[browser];
+  return channels.filter(channel => builds[channel]).map(channel => ({ channel, ...builds[channel] }));
+};
 
-module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory };
+const installedBuild = (browser, appDir = defaultAppDirectory) => {
+  for (const build of buildsFor(browser)) {
+    const directories = browser === 'safari' ? [appDir] : [path.join(appDir, 'PrivacyTests'), appDir];
+    for (const directory of directories) {
+      for (const name of [build.name, build.installedName].filter(Boolean)) {
+        if (fs.existsSync(path.join(directory, name + '.app', 'Contents', 'Info.plist'))) {
+          return { ...build, name, directory };
+        }
+      }
+    }
+  }
+  throw new Error(`No supported ${browser} build in ${appDir}. Run node desktop-install ${browser}`);
+};
+
+module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory, buildsFor, installedBuild };
