@@ -1,27 +1,47 @@
 name: Desktop tests
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-pages
+  cancel-in-progress: false
 
 env:
   CI: true
   HELIUM_RELEASE_DMG_URL: ${{ vars.HELIUM_RELEASE_DMG_URL }}
   HELIUM_DEV_DMG_URL: ${{ vars.HELIUM_DEV_DMG_URL }}
   HELIUM_NIGHTLY_DMG_URL: ${{ vars.HELIUM_NIGHTLY_DMG_URL }}
-  GITHUB_TOKEN: ${{ github.token }}
   # capture-website pulls in puppeteer; CI doesn't generate previews, so skip its Chrome download.
   PUPPETEER_SKIP_DOWNLOAD: true
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci && node --test channels.test.js
+        working-directory: scripts
+
   preflight:
     uses: ./.github/workflows/preflight.yml
     with:
       runs-on: macos-latest
 
   desktop-tests:
-    needs: preflight
+    needs: [checks, preflight]
     strategy:
       fail-fast: false
       matrix:
@@ -75,10 +95,46 @@ jobs:
           if-no-files-found: warn
 
   render-results:
-    needs: desktop-tests
+    needs: [desktop-tests, checks, preflight]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.preflight.result == 'success' }}
     uses: ./.github/workflows/render-results.yml
     with:
       artifact-name: rendered-pages
       paths: |
         desktop.html
         desktop.json
+
+  package-pages:
+    needs: render-results
+    if: ${{ !cancelled() && needs.render-results.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: rendered-pages
+          path: report
+      - name: Package only the comparison and its raw results
+        run: |
+          test -s report/desktop.html
+          test -s report/desktop.json
+          mkdir site
+          cp report/desktop.html site/index.html
+          cp report/desktop.json site/desktop.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: package-pages
+    if: ${{ !cancelled() && needs.package-pages.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

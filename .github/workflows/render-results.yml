@@ -47,6 +47,8 @@ jobs:
           pattern: '*-results'
 
       - name: Render summary pages
+        env:
+          PAGES_REPORT: ${{ inputs.artifact-name == 'rendered-pages' && '1' || '' }}
         run: |
           PAGES_FLAG=""
           if [ -n "${{ inputs.pages }}" ]; then
@@ -59,4 +61,4 @@ jobs:
         with:
           name: ${{ inputs.artifact-name }}
           path: ${{ inputs.paths }}
-          if-no-files-found: warn
+          if-no-files-found: error

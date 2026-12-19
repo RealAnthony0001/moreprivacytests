@@ -378,7 +378,14 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   const issueNumberPath = path.join(__dirname, 'issue-number');
   const issueNumberExists = fs.existsSync(issueNumberPath);
   const issueNumber = issueNumberExists ? fs.readFileSync(issueNumberPath).toString().trim() : undefined;
-  const leftHeaderText = issueNumber ? `No. ${issueNumber}` : '';
+  const leftHeaderText = process.env.GITHUB_RUN_NUMBER
+    ? `Run ${process.env.GITHUB_RUN_NUMBER}`
+    : issueNumber ? `No. ${issueNumber}` : '';
+  const missing = Object.keys(macOSdefaultBrowserSettings)
+    .filter(browser => !results.all_tests.some(trial => trial.browser === browser));
+  const coverage = process.env.PAGES_REPORT && missing.length
+    ? `<p role="status">No completed trials for ${missing.join(', ')}. See Test runs for details.</p>`
+    : '';
   console.log(results.platform);
   return `
     <div class="banner" id="issueBanner">
@@ -386,6 +393,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
       <div class="middle-heading">Open-source tests of web browser privacy.</div>
       <div class="right-heading">Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
     </div>
+    ${coverage}
     <div class="banner" id="legend">
       <div id="key">
         <div><img class="marker good" alt="Passed" src=""> = Passed privacy test</div>
@@ -402,9 +410,9 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
       className: 'comparison-table'
     }) +
     `<p class="footer">Tests ran at ${results.timeStarted ? results.timeStarted.replace('T', ' ').replace(/\.[0-9]{0,3}Z/, ' UTC') : '??'}.
-         Source version: <a href="https://github.com/privacytests/privacytests.org/tree/${results.git}"
+         Source version: <a href="https://github.com/RealAnthony0001/moreprivacytests/tree/${results.git}"
     >${results.git.slice(0, 8)}</a>.
-    Raw data in <a href="${jsonFilename}">JSON</a>.
+    Raw data in <a href="${jsonFilename}">JSON</a>. Independent results based on <a href="https://github.com/privacytests/privacytests">PrivacyTests</a>.
     </p>` + `<script type="module">${tooltipScript}</script>`;
 };
 
