@@ -1,0 +1,154 @@
+- category: supercookies
+  name: State Partitioning tests
+  tagline: Which browsers isolate websites to prevent them from sharing data to track you?
+  description: >
+    A common vulnerability of web browsers is that they allow tracking companies
+    to 'tag' your browser with some data ('state') that identifies you. When third-party trackers
+    are embedded in websites, they can see this identifying data as you browse to different
+    websites. Fortunately, it is possible for this category of leaks to be fixed by partitioning
+    all data stored in the browser such that no data can be shared between websites.
+  tooltipType: crossSite
+
+- category: navigation
+  name: Navigation tests
+  tagline: Which browsers prevent websites from sharing tracking data when you click on a link?
+  description: >
+    When you click a hyperlink to navigate your browser from one site to another, certain
+    browser APIs allow the first site to communicate to the second site. These privacy
+    vulnerabilities can be fixed by introducing new limits on how much data is transfered
+    between sites.',
+  tooltipType: crossSite
+
+- category: https
+  name: HTTPS tests
+  tagline: Which browsers prevent unencrypted network connections?
+  description: >
+    HTTPS is the protocol that web browsers use to connect securely to websites. When
+    HTTPS is being used, the connection is encrypted so
+    that third parties on the network cannot read content being sent between the
+    server and your browser. In the past, insecure connections were the default and websites
+    would need to actively request that a browser use HTTPS. Now the status quo is shifting,
+    and browser makers are moving toward a world where HTTPS is the default protocol.`
+  tooltipType: simple
+
+- category: misc
+  name: Misc tests
+  tagline: Which browsers provide additional assorted privacy protections?
+  description: >
+    This category includes tests for the presence of miscellaneous privacy features
+  tooltipType: simple
+
+
+- category: device_fingerprinting
+  name: Device fingerprinting resistance tests
+  tagline: Which browsers hide what's unique about your device?
+  description: >
+    Fingerprinting is a technique trackers use to uniquely identify you as you browse the web.
+    A fingerprinting script will measure several characteristics of your system and, combining
+    this data, will build a fingerprint that may uniquely identify you among web users.
+    Browsers can introduce countermeasures, such as minimizing the distinguishing information
+    disclosed by certain web APIs so your browser is harder to pick out from the crowd
+    (so-called 'fingerprinting resistance'). Some browsers may also randomize values
+    to make it hard to track you across websites.`,
+  tooltipType: device_fingerprinting
+
+- category: settings_fingerprinting
+  name: Settings fingerprinting resistance tests
+  tagline: Which browsers hide what's unique about your system settings?
+  description: >
+    Some browser fingerprinting signals come from operating-system settings.
+    A fingerprinting script will measure several characteristics of your system settings
+    and, combining this data, will build a fingerprint that may uniquely identify you among web users.
+    Browsers can introduce countermeasures, such as minimizing the distinguishing information
+    disclosed by certain web APIs so your browser is harder to pick out from the crowd
+    (so-called 'fingerprinting resistance'). Some browsers may also randomize values
+    to make it hard to track you across websites.`,
+  tooltipType: settings_fingerprinting
+
+- category: query
+  name: Tracking query parameter tests
+  tagline: Which browsers remove URL parameters that can track you?
+  description: >
+    When you browse from one web page to another, tracking companies will frequently attach
+    a 'tracking query parameter' to the address of the second web page. That query parameter
+    may contain a unique identifier that tracks you individually as you browse the web. And
+    these query parameters are frequently synchronized with cookies, making them a powerful
+    tracking vector. Web browsers can protect you from known tracking query parameters by
+    stripping them from web addresses before your browser sends them. (The set of
+    tracking query parameters tested here was largely borrowed from Brave.)`
+  tooltipType: simple
+
+- category: trackers
+  name: Tracker content blocking tests
+  tagline: Which browsers block important known tracking scripts and pixels?
+  description: >
+    When you visit a web page, it frequently has third-party embedded tracking content, such
+    as scripts and tracking pixels. These embedded components spy on you. Some browsers and
+    browser extensions maintain list of tracking companies and block their content from
+    being loaded.
+
+    This section checks to see if a browser blocks 20 of the largest trackers listed
+    by https://whotracks.me.`
+  tooltipType: simple
+
+- category: tracker_cookies
+  name: Tracking cookie protection tests
+  tagline: Which browsers block important known tracking cookies?
+  description: >
+    A large fraction of web pages on the web have hidden third-party trackers that read and
+    write cookies in your browser. These cookies can be used to track your browsing across
+    websites.
+
+    This section checks to see if a browser stops cross-site tracking by cookies from 20 of
+    the largest trackers listed by https://whotracks.me.`,
+  tooltipType: simple
+
+- category: session_1p
+  name: Cross-session first-party tracking tests
+  tagline: Which browsers prevent websites from tracking you across browser sessions?
+  description: >
+    A common vulnerability of web browsers is that they allow websites ("first parties")
+    to 'tag' your browser with some tracking data. This tag
+    can be used to re-identify you when you return to a website
+    you visited before. This category of leaks can be prevented by browser
+    if they clean or isolate data between browser sessions. (In cases where
+    a user has logged into a website or entered detailed information, it may
+    be justifiable for a browser to retain information across sessions.
+    These tests check when no such justification exists: when you have entered
+    no significant information into a website, will the browser still retain data that
+    allows you to be tracked across sessions?)
+  tooltipType: crossSession
+
+- category: session_3p
+  name: Cross-session third-party tracking tests
+  tagline: Which browsers prevent third-party trackers from tracking you across browser sessions?
+  description: >
+    A common vulnerability of web browsers is that they allow third-party trackers
+    to 'tag' your browser with some tracking data. This tag
+    can be used to re-identify you when you return to a website
+    you visited before. This category of leaks can be prevented by browser
+    if they clean or isolate data between browser sessions. (In cases where
+    a user has logged into a website or entered detailed information, it may
+    be justifiable for a browser to retain information across sessions.
+    These tests check when no such justification exists: when you have entered
+    no significant information into a website, will the browser still retain data that
+    allows you to be tracked across sessions?)
+  tooltipType: crossSession
+
+- category: dns
+  name: DNS privacy tests
+  tagline: Which browsers keep their DNS queries encrypted?
+  description: >
+    The Domain Name System (DNS) is the method by which web browsers look
+    up the IP address for each website you visit. In a DNS query, a web browser
+    will ask a DNS resolver (somewhere on the internet) for the IP address
+    corresponding to a domain name (such as nytimes.com) for a website you
+    want to visit. Traditionally, most web browsers have sent their DNS queries
+    unencrypted, which means your ISP or anyone else on the network between your
+    computer and the DNS resolver can eavesdrop on the websites you visit.
+    In recent years, web browsers and operating systems have begun to introduce
+    encrypted DNS, including the DNS over HTTPS (DoH) protocol, to encrypt the
+    DNS request from your browser and the response from the resolver to keep
+    your browsing history from leaking. These tests check whether a browser is
+    still protecting its DNS requests by sending them encrypted.
+  tooltipType: simple

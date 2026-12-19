@@ -1,0 +1,210 @@
+:root {
+  color-scheme: light dark;
+  --page-bg: #fff;
+  --page-text: #000;
+  --header-bg: #eee;
+  --header-text: rgb(80, 80, 80);
+  --header-link: black;
+  --header-link-hover: darkblue;
+  --blockquote-bg: #eee;
+  --logo-disc: #fff;
+  --link: #0000ee;
+  --link-visited: #551a8b;
+}
+
+html {
+  background-color: var(--page-bg);
+}
+
+body {
+  font-family: sans-serif;
+  margin:0px;
+  display: flex;
+  flex-direction: row;
+  overflow-y: scroll;
+  background-color: var(--page-bg);
+  color: var(--page-text);
+}
+
+a:link {
+  color: var(--link);
+}
+
+a:visited {
+  color: var(--link-visited);
+}
+
+.wrapper {
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.header {
+  background-color: var(--header-bg);
+ /* border-bottom: darkgreen 1px solid; */
+  color: var(--header-text);
+  /*display:table-cell;*/
+  display: flex;
+  /*flex-flow: row wrap;*/
+  flex-direction: row;
+  font-family: sans-serif;
+  align-items: center;
+  overflow: hidden;
+  padding: 20px 18px;
+  position: relative;
+  top: 0px;
+  /*margin: 0px auto;*/
+  vertical-align: top;
+ /* z-index: 4;*/
+}
+
+.header div.title-wrapper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.header div.title {
+  display: flex;
+  font-size: 28px;
+  font-weight:bold;
+  font-family: sans-serif;
+  flex-grow: 0;
+  align-items: center;
+}
+
+.header div.title a {
+  display: flex;
+  align-items: center;
+}
+.header div.title .pto-logo {
+  padding-right: 16px;
+}
+
+.header .title-wrapper div.version {
+  font-size: 14px;
+  padding-top: 8px;
+}
+
+.header div.links {
+  align-items: center;
+  flex-grow: 1;
+  display:flex;
+  flex-direction: row;
+  justify-content: right;
+  -webkit-justify-content: flex-end;
+  padding: 0px 0px;
+  opacity: 85%;
+}
+
+.header div.link-header {
+  display: table-cell;
+  font-weight: bold;
+  padding: 0px 15px;
+  font-size: 16px;
+}
+
+.header div.link-header:has(img) {
+  padding: 0px 7px;
+}
+
+/* Extra gap after About, before the social icons */
+.header div.link-header:nth-child(2) {
+  padding-right: 44px;
+}
+
+.header div.link-header:has(img):last-child {
+  padding-left: 44px;
+}
+
+.header div.link-header img {
+  width: 20px;
+}
+.pto-logo {
+  height: 48px;
+  width: 48px;
+  display: block;
+  flex-shrink: 0;
+  box-sizing: content-box;
+}
+.pto-logo-disc {
+  fill: var(--logo-disc);
+}
+
+.header a:link,
+.header a:visited {
+  text-decoration: none;
+  color: var(--header-link);
+}
+
+.header .links a:hover {
+  color: var(--header-link-hover);
+}
+
+.header .links a:hover img {
+  /* Tint black SVG icons to darkblue (#00008b) */
+  filter: invert(12%) sepia(98%) saturate(5630%) hue-rotate(240deg) brightness(70%) contrast(125%);
+}
+
+.title {
+  font-weight: bold;
+  margin: 0px -1px;
+  text-align: left;
+  padding-left: 0px;
+  padding-right: 20px;
+}
+
+blockquote {
+/*  font-style: italic;*/
+  font-size: 16px;
+  background-color: var(--blockquote-bg);
+  padding: 2px 1em;
+  margin: 5px;
+}
+
+.copy {
+  padding: 20px 100px;
+  margin: auto;
+}
+
+.copy p {
+  padding: 0.2em 0;
+  line-height: 1.3em;
+}
+
+p.footer {
+  padding: 0px 20px;
+}
+
+h1.title {
+  text-transform: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #121212;
+    --page-text: #e8e8e8;
+    --header-bg: #202020;
+    --header-text: #c8c8c8;
+    --header-link: #f2f2f2;
+    --header-link-hover: #9ec1ff;
+    --blockquote-bg: #202020;
+    --logo-disc: #3a3a3a;
+    --link: #8ab4f8;
+    --link-visited: #c58af9;
+  }
+
+  .header div.link-header img {
+    filter: invert(1);
+  }
+
+  .header .links a:hover img {
+    /* Tint the inverted black icon toward light blue. */
+    filter: invert(80%) sepia(11%) saturate(1692%) hue-rotate(187deg) brightness(101%) contrast(97%);
+  }
+}
