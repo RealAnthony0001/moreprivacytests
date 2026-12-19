@@ -2,15 +2,10 @@ name: Preflight
 
 on:
   workflow_call:
-    inputs:
-      runs-on:
-        description: Runner label for preflight checks
-        type: string
-        required: true
 
 jobs:
   checks:
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
 

@@ -15,18 +15,6 @@ on:
           - ladybird
           - safari
         default: brave
-      runners:
-        description: Desktop runners
-        required: true
-        type: choice
-        options:
-          - latest
-          - all
-          - macos-26
-          - macos-15
-          - macos-26-intel
-          - macos-15-intel
-        default: latest
       categories:
         description: Test categories to run (all = default set for the platform)
         required: true
@@ -54,19 +42,12 @@ env:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      # Desktop: macos-latest, one OS×arch slot, or the same 5 slots as desktop-tests.yml.
-      matrix:
-        config: ${{ (inputs.runners == 'all' && fromJSON('[{"id":1,"runner":"macos-26"},{"id":2,"runner":"macos-15"},{"id":3,"runner":"macos-26-intel"},{"id":4,"runner":"macos-15-intel"},{"id":5,"runner":"macos-26"}]') || (inputs.runners == 'macos-26' && fromJSON('[{"id":1,"runner":"macos-26"}]') || (inputs.runners == 'macos-15' && fromJSON('[{"id":2,"runner":"macos-15"}]') || (inputs.runners == 'macos-26-intel' && fromJSON('[{"id":3,"runner":"macos-26-intel"}]') || (inputs.runners == 'macos-15-intel' && fromJSON('[{"id":4,"runner":"macos-15-intel"}]') || fromJSON('[{"id":1,"runner":"macos-latest"}]')))))) }}
-    runs-on: ${{ matrix.config.runner }}
+    runs-on: macos-26
     defaults:
       run:
         working-directory: scripts
-    # Inputs are uniform for the run; only RESULT_REP varies across the matrix.
     env:
       RESULT_BROWSER: ${{ inputs.browser }}
-      RESULT_REP: ${{ matrix.config.id }}
 
     steps:
       - uses: actions/checkout@v5
@@ -81,7 +62,7 @@ jobs:
 
       - name: Run tests
         run: |
-          RESULT_FILE="${RESULT_BROWSER}-${RESULT_REP}"
+          RESULT_FILE="${RESULT_BROWSER}-1"
           echo "RESULT_FILE=${RESULT_FILE}" >> "$GITHUB_ENV"
           CATEGORIES_ARGS=()
           if [ '${{ inputs.categories }}' != 'all' ]; then
@@ -89,7 +70,7 @@ jobs:
           fi
           node test \
             --browser="$RESULT_BROWSER" \
-            --runner=${{ matrix.config.runner }} \
+            --runner=macos-26 \
             --out=../${RESULT_FILE}.json \
             "${CATEGORIES_ARGS[@]}"
         timeout-minutes: 30

@@ -12,22 +12,13 @@ env:
 jobs:
   preflight:
     uses: ./.github/workflows/preflight.yml
-    with:
-      runs-on: macos-latest
 
   extension-tests:
     needs: preflight
     strategy:
       fail-fast: false
       matrix:
-        # Five repetitions (ids 1–5 for render-multiple). Slot 3 is a second
-        # macos-15-intel: macos-26-intel wedges the browser during extension warm-up.
-        repetitions:
-          - { id: 1, runner: macos-26 }
-          - { id: 2, runner: macos-15 }
-          - { id: 3, runner: macos-15-intel }
-          - { id: 4, runner: macos-15-intel }
-          - { id: 5, runner: macos-26 }
+        trial: [1, 2]
         # Brave plus privacy extensions (Web Store ids).
         config:
           - { slug: brave, extension: '' }
@@ -40,7 +31,7 @@ jobs:
           - { slug: brave-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
           - { slug: brave-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
           - { slug: brave-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
-    runs-on: ${{ matrix.repetitions.runner }}
+    runs-on: macos-26
     defaults:
       run:
         working-directory: scripts
@@ -58,14 +49,14 @@ jobs:
 
       - name: Run tests
         run: |
-          RESULT_FILE="${{ matrix.config.slug }}-${{ matrix.repetitions.id }}"
+          RESULT_FILE="${{ matrix.config.slug }}-${{ matrix.trial }}"
           echo "RESULT_FILE=${RESULT_FILE}" >> "$GITHUB_ENV"
           EXTENSION_FLAG=""
           if [ -n "${{ matrix.config.extension }}" ]; then
             EXTENSION_FLAG="--extension=${{ matrix.config.extension }}"
           fi
           node test --browser=brave ${EXTENSION_FLAG} \
-            --runner=${{ matrix.repetitions.runner }} \
+            --runner=macos-26 \
             --out=../${RESULT_FILE}.json
         timeout-minutes: 30
 

@@ -1,6 +1,6 @@
 # Desktop tests
 
-Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
+GitHub Actions runs browser trials exclusively on macOS 26 with Apple Silicon (ARM64). Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
 
 From this directory, use Node 24 and run
 

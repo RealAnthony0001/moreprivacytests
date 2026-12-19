@@ -5,22 +5,13 @@ on:
 
 jobs:
   screen-sizes:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Same OS×arch runners as desktop-tests (unique labels only).
-        runner:
-          - macos-26
-          - macos-15
-          - macos-26-intel
-          - macos-15-intel
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
 
       - name: Runner info
         run: |
-          echo "runner=${{ matrix.runner }}"
+          echo "runner=macos-26"
           echo "arch=$(uname -m)"
           sw_vers
 

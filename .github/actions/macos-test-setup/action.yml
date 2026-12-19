@@ -4,6 +4,12 @@ description: Node, npm ci, and mkcert for macOS privacytest runners
 runs:
   using: composite
   steps:
+    - name: Verify Apple Silicon and macOS 26
+      shell: bash
+      run: |
+        test "$(uname -m)" = arm64
+        test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+
     - uses: actions/setup-node@v5
       with:
         node-version: '24'
@@ -18,7 +24,7 @@ runs:
     - name: Install mkcert
       shell: bash
       run: |
-        # macos-latest images ship with aws/tap pre-tapped but untrusted; brew warns on every command until trusted.
+        # macOS runner images ship with aws/tap pre-tapped but untrusted; brew warns on every command until trusted.
         brew trust aws/tap
         brew install mkcert
         mkcert -install
