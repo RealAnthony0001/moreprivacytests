@@ -117,10 +117,50 @@ const mergeScreenFingerprintResults = (perSetting) => {
   return merged;
 };
 
+// Repeat the entire size once so all three domains share a clean profile.
+// A fresh result session isolates delayed messages from the failed attempt.
+const probeScreenSize = async (browserSession, config, runPageTest, resetSession) => {
+  const probe = async () => {
+    await browserSession.browser.launch(true);
+    const relaunchBetweenDomains =
+      !!browserSession.browser._defaults?.relaunchBetweenFingerprintingDomains;
+    try {
+      const perDomain = [];
+      for (let i = 0; i < screenRoots.length; i++) {
+        const root = screenRoots[i];
+        const url = `${root}/screenFingerprinting.html`;
+        log('screen fingerprint domain', {
+          screen: screenSizeKey(config.screenSize),
+          url
+        });
+        perDomain.push(await runPageTest(browserSession, url, 30000));
+        const lastDomain = i === screenRoots.length - 1;
+        // Same as device FP: some browsers (LibreWolf) leave extra windows
+        // after open -a that skew window-tied screen.* on later domains.
+        if (!lastDomain && relaunchBetweenDomains) {
+          await browserSession.browser.kill(true);
+          await browserSession.browser.launch(false);
+        }
+      }
+      return mergeDomainResults(perDomain);
+    } finally {
+      await browserSession.browser.kill();
+    }
+  };
+  try {
+    return await probe();
+  } catch (error) {
+    if (error.code !== 'EVENT_TIMEOUT') throw error;
+    log('screen fingerprinting: retrying after timeout', config, error.message);
+    await resetSession();
+    return probe();
+  }
+};
+
 // Apply each display size, launch a fresh browser, run the three-domain
 // screen fingerprint page, then restore prior display size.
 // `runPageTest` is injected from test.js.
-const runScreenFingerprintTests = async (browserSession, { runPageTest }) => {
+const runScreenFingerprintTests = async (browserSession, { runPageTest, resetSession }) => {
   if (!originalScreenSize) {
     saveOriginalScreenSize();
   }
@@ -135,34 +175,8 @@ const runScreenFingerprintTests = async (browserSession, { runPageTest }) => {
       log('screen fingerprinting: applying', config);
       systemSettings.setScreenSize(config.screenSize);
       await sleepMs(2000);
-      await browserSession.browser.launch(true);
-      const relaunchBetweenDomains =
-        !!browserSession.browser._defaults?.relaunchBetweenFingerprintingDomains;
-      try {
-        const perDomain = [];
-        for (let i = 0; i < screenRoots.length; i++) {
-          const root = screenRoots[i];
-          const url = `${root}/screenFingerprinting.html`;
-          log('screen fingerprint domain', {
-            screen: screenSizeKey(config.screenSize),
-            url
-          });
-          perDomain.push(await runPageTest(browserSession, url));
-          const lastDomain = i === screenRoots.length - 1;
-          // Same as device FP: some browsers (LibreWolf) leave extra windows
-          // after open -a that skew window-tied screen.* on later domains.
-          if (!lastDomain && relaunchBetweenDomains) {
-            await browserSession.browser.kill(true);
-            await browserSession.browser.launch(false);
-          }
-        }
-        perSetting.push({
-          config,
-          results: mergeDomainResults(perDomain)
-        });
-      } finally {
-        await browserSession.browser.kill();
-      }
+      const results = await probeScreenSize(browserSession, config, runPageTest, resetSession);
+      perSetting.push({ config, results });
     }
     return { screen_fingerprinting: mergeScreenFingerprintResults(perSetting) };
   } finally {
@@ -171,6 +185,7 @@ const runScreenFingerprintTests = async (browserSession, { runPageTest }) => {
 };
 
 module.exports = {
+  probeScreenSize,
   runScreenFingerprintTests,
   saveOriginalScreenSize,
   restoreOriginalScreenSize

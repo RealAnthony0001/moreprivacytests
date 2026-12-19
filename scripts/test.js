@@ -100,13 +100,17 @@ const fetchIpAddress = async () => {
 
 const eventPromise = async (eventSource, eventType, timeout) =>
   new Promise((resolve, reject) => {
+    let timer;
     const listener = (e) => {
+      clearTimeout(timer);
       resolve(e);
     };
     if (timeout !== undefined) {
-      setTimeout(() => {
-        eventSource.removeEventListener(listener);
-        reject(new Error(`'${eventType}' event timed out after ${timeout} ms`));
+      timer = setTimeout(() => {
+        eventSource.removeEventListener(eventType, listener);
+        const error = new Error(`'${eventType}' event timed out after ${timeout} ms`);
+        error.code = 'EVENT_TIMEOUT';
+        reject(error);
       }, timeout);
     }
     eventSource.addEventListener(eventType, listener, { once: true });
@@ -636,7 +640,13 @@ const runTests = async (
     if (categories.includes('screenFingerprint')) {
       testResultsScreenFingerprint = await deadlinePromise(
         `${browserSpec.browser} screenFingerprint`,
-        runScreenFingerprintTests(browserSession, { runPageTest }),
+        runScreenFingerprintTests(browserSession, {
+          runPageTest,
+          resetSession: async () => {
+            closeWebSocket(browserSession.websocket);
+            browserSession.websocket = await createWebsocket();
+          }
+        }),
         240000);
     }
     if (categories.includes('settingsFingerprint')) {

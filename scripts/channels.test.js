@@ -116,3 +116,29 @@ test('keep different channels separate and reject unsupported results', t => {
     assert.throws(() => removeMinorityVersions(files), /Expected normal-window/);
   }
 });
+
+test('screen timeout retries the full size once with a fresh session', async () => {
+  const { probeScreenSize } = require('./screen-fingerprint-test');
+  const calls = [];
+  const session = {
+    browser: {
+      launch: clean => calls.push(clean),
+      kill: () => calls.push('kill')
+    }
+  };
+  const reset = () => calls.push('reset');
+  const timeout = Object.assign(new Error('timeout'), { code: 'EVENT_TIMEOUT' });
+  const config = { screenSize: { width: 960, height: 540 } };
+  let pages = 0;
+  const results = await probeScreenSize(session, config, async (_, url, ms) => {
+    assert.equal(ms, 30000);
+    if (++pages === 2) throw timeout;
+    return { width: { value: pages === 1 ? 1024 : 960 } };
+  }, reset);
+  assert.equal(pages, 5);
+  assert.equal(results.width.value, 960);
+  assert.deepEqual(calls, [true, 'kill', 'reset', true, 'kill']);
+  calls.length = 0;
+  await assert.rejects(probeScreenSize(session, config, async () => { throw timeout; }, reset), timeout);
+  assert.deepEqual(calls, [true, 'kill', 'reset', true, 'kill']);
+});
