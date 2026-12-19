@@ -12,6 +12,7 @@ on:
           - brave
           - firefox
           - helium
+          - ladybird
           - safari
         default: brave
       runners:

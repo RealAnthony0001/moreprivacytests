@@ -35,6 +35,7 @@ const readBrowserVersionsFromNodes = (pageNodes) =>
     .map(x => {
       const chunks = x.innerText.trim().split(/\s+/);
       const [name, channel, version] = chunks;
+      if (channel === 'Alpha') return [name + '-release', version];
       if (channel === 'Technology' && version === 'Preview') return [name + '-dev', chunks[3]];
       if (['nightly', 'dev', 'beta', 'release'].includes(channel)) return [name + '-' + channel, version];
       return [name, channel];

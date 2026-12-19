@@ -16,6 +16,7 @@ Run `sh updates.sh` before testing to fetch the latest available build of each b
 - Ardia defaults to Nightly and falls back to release.
 - Brave and Firefox try all four channels. Firefox Developer Edition counts as dev.
 - [Helium](https://helium.computer/) currently distributes its public build as beta. Its latest macOS DMG is selected by CPU architecture. Optional trusted HTTPS overrides are `HELIUM_NIGHTLY_DMG_URL`, `HELIUM_DEV_DMG_URL` and `HELIUM_RELEASE_DMG_URL`. A local Helium Nightly.app or Helium Dev.app also takes priority.
+- [Ladybird](https://ladybird.org/download/) publishes an Apple Silicon macOS alpha. The installer uses the latest compatible public release and verifies its SHA-256 checksum. Locally installed Nightly, Dev or Beta bundles take priority. Ladybird uses the test account’s profile.
 - Safari Technology Preview counts as dev. If unavailable, the runner uses the system Safari version. Both use the test account's own profile.
 
 Start `sudo node monitor-dns.js` in another terminal for the DNS tests. Use `--skip=dns` to omit them. Set `CI=true` to skip opening reports and generating screenshots with Puppeteer.

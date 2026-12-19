@@ -7,7 +7,7 @@ const { parseBrowserKey } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
-const { installBrowser, releaseUrl } = require('./desktop-install');
+const { installBrowser, releaseUrl, ladybirdDownload } = require('./desktop-install');
 
 const temporaryDirectory = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'channel-test-'));
@@ -21,12 +21,21 @@ const addApp = (dir, name) => {
   fs.writeFileSync(path.join(contents, 'Info.plist'), '');
 };
 
-test('only the five desktop browsers are selected', () => {
-  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'brave', 'firefox', 'helium', 'safari']);
+test('only the six desktop browsers are selected', () => {
+  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
   assert.throws(() => parseBrowserKey('chrome-nightly'));
   const desktop = DEFAULT_BROWSERS.map(key => key + '-1.json');
   assert.deepEqual(bucketFiles([...desktop, 'brave-private-2.json',
     'ios-safari-nightly-1.json', 'chrome-nightly-1.json']), { desktop });
+});
+
+test('Ladybird selects the newest compatible disk image', () => {
+  const releases = [1, 3, 2].map(day => ({
+    published: `2026-12-0${day}`,
+    downloads: [{ name: `${day}.dmg`, platform: 'macOS', architecture: 'arm64' }]
+  }));
+  assert.equal(ladybirdDownload({ releases }, 'arm64').name, '3.dmg');
+  assert.throws(() => ladybirdDownload({ releases }, 'x64'), /No Ladybird/);
 });
 
 test('install and launch use the same channel order', async t => {

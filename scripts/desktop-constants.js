@@ -49,6 +49,17 @@ const macOSdefaultBrowserSettings = {
       release: { name: 'Helium Release', url: process.env.HELIUM_RELEASE_DMG_URL }
     }
   },
+  ladybird: {
+    basedOn: 'ladybird',
+    useOpen: true,
+    postLaunchDelay: 5000,
+    builds: {
+      nightly: { name: 'Ladybird Nightly' },
+      dev: { name: 'Ladybird Dev' },
+      beta: { name: 'Ladybird Beta' },
+      release: { name: 'Ladybird', manifest: 'https://download.ladybird.org/releases.json', label: 'Alpha' }
+    }
+  },
   safari: {
     useOpen: true,
     basedOn: 'safari',

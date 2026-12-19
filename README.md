@@ -1,6 +1,6 @@
 # More Privacy Tests
 
-This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares Ardia, Brave, Firefox, Helium and Safari in standard macOS windows. Each browser uses the first available channel in this order — nightly, dev, beta, release. See the [runner instructions](scripts/README.md).
+This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares Ardia, Brave, Firefox, Helium, Ladybird and Safari in standard macOS windows. Each browser uses the first available channel in this order — nightly, dev, beta, release. See the [runner instructions](scripts/README.md).
 
 ## ⚠️ WARNING ⚠️ ##
 

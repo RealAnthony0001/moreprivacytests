@@ -155,6 +155,7 @@ const resultsToDescription = ({
   prefs, extension
 }) => {
   const browserFinal = browser;
+  const label = macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
   const preview = browser === 'safari' && channel === 'dev';
   const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
   const browserVersionLong = reportedVersion;
@@ -164,7 +165,7 @@ const resultsToDescription = ({
   let finalText = `
   <span>
     <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
-    ${browserFinal}<br>${preview ? 'Technology Preview' : channel || ''}<br>
+    ${browserFinal}<br>${preview ? 'Technology Preview' : label || ''}<br>
     ${browserVersionShort}
   </span>`;
   if (prefs) {

@@ -41,6 +41,15 @@ const releaseUrl = (browser, release, arch = process.arch) => {
   return asset.browser_download_url;
 };
 
+const ladybirdDownload = (manifest, arch = process.arch) => {
+  const asset = [...manifest.releases]
+    .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
+    .flatMap(release => release.downloads)
+    .find(file => file.platform === 'macOS' && file.architecture === arch && file.name.endsWith('.dmg'));
+  if (!asset) throw new Error(`No Ladybird DMG for macOS ${arch}`);
+  return asset;
+};
+
 const getDmgUrl = (browser, build) => {
   if (build.page) return resolvePageReleaseDmgUrl({ url: build.page });
   if (!build.repo) return build.url;
@@ -94,13 +103,21 @@ const installFromDmg = async (browserKey, build) => {
   await fsPromises.mkdir(mountPoint, { recursive: true });
 
   try {
-    const dmgUrl = getDmgUrl(browserKey, build);
+    const asset = build.manifest
+      ? ladybirdDownload(JSON.parse(execFileSync('curl', ['-fsSL', build.manifest], { encoding: 'utf8' })))
+      : null;
+    const dmgUrl = asset ? asset.url : getDmgUrl(browserKey, build);
     if (!dmgUrl) {
       throw new Error(`No DMG URL configured for "${browserKey}"`);
     }
     console.log(`Downloading ${browserKey} from ${dmgUrl}`);
     downloadFile(dmgUrl, dmgPath);
     verifyInstaller(dmgPath, 'DMG');
+    if (asset) {
+      const hash = require('node:crypto').createHash('sha256');
+      for await (const chunk of fs.createReadStream(dmgPath)) hash.update(chunk);
+      if (hash.digest('hex') !== asset.sha256) throw new Error('Ladybird DMG checksum mismatch');
+    }
 
     execSync(`hdiutil attach "${dmgPath}" -nobrowse -mountpoint "${mountPoint}"`);
     mounted = true;
@@ -145,7 +162,7 @@ const installBrowser = async (browserKey, install = installFromDmg, directory = 
   const errors = [];
   for (const build of buildsFor(browser)) {
     try {
-      if (build.url || build.page || build.repo) await install(browser, build);
+      if (build.url || build.page || build.repo || build.manifest) await install(browser, build);
     } catch (error) {
       errors.push(error);
       console.warn(`${browser} ${build.channel} unavailable: ${error.message}`);
@@ -202,4 +219,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { installBrowser, releaseUrl };
+module.exports = { installBrowser, releaseUrl, ladybirdDownload };
