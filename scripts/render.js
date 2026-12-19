@@ -147,13 +147,19 @@ const tooltipScript = `
 // the header for the column showing thoses tests.
 const resultsToDescription = ({
   browser, channel,
-  reportedVersion,
+  reportedVersion, timeStarted,
   os, os_version,
   prefs, extension
 }) => {
   const browserFinal = browser;
   const label = macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
   const preview = browser === 'safari' && channel === 'dev';
+  // Both Safari trials in run 50518387526 used Apple's SafariTechPreview259
+  // package before the runner recorded the release number.
+  if (preview && reportedVersion === '27.0' &&
+      ['2026-12-19T17:53:04.259Z', '2026-12-19T17:39:29.514Z'].includes(timeStarted)) {
+    reportedVersion = '259 (27.0)';
+  }
   const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
   let finalText = `
   <span>

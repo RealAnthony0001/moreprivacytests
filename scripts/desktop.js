@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { execFileSync } = require('node:child_process');
 const fsPromises = require('node:fs/promises');
 const { join: joinDir } = require('path');
 const { exec, execSync, execAsync, sleepMs, browserProfilePath, killProcessesWithPattern } = require('./utils');
@@ -72,6 +73,18 @@ const fixSafari = channel => {
   const name = channel === 'dev' ? 'SafariTechnologyPreview' : 'Safari';
   execSync(`defaults write com.apple.${name} AlwaysRestoreSessionAtLaunch -bool false`);
   execSync(`defaults write com.apple.${name} OpenPrivateWindowWhenNotRestoringSessionAtLaunch -bool false`);
+};
+
+// The preview number is part of Apple's package ID, separate from Safari's version.
+const safariPreviewVersion = (appPath, version) => {
+  try {
+    const info = execFileSync('pkgutil', ['--file-info', path.join(appPath, 'Contents/Info.plist')], { encoding: 'utf8' });
+    const releases = [...info.matchAll(/^pkgid: com\.apple\.pkg\.SafariTechPreview(\d+)$/gm)];
+    if (releases.length === 1) return `${releases[0][1]} (${version})`;
+  } catch (error) {
+    console.warn('Cannot read Safari Technology Preview receipt', error.message);
+  }
+  return version;
 };
 
 // A Browser object represents a browser we run tests on.
@@ -195,6 +208,9 @@ class DesktopBrowser {
       this._version = execSync(
         `defaults read "${this._appPath}/Contents/Info" CFBundleShortVersionString`
       ).toString().trim();
+      if (this.browser === 'safari' && this.channel === 'dev') {
+        this._version = safariPreviewVersion(this._appPath, this._version);
+      }
     }
     return this._version;
   }
