@@ -1,7 +1,6 @@
 // Settings fingerprinting: change OS settings A → B, probe in a fresh browser
 // on three first-party domains each time, then score stability vs farbling.
 // Screen size is tested separately (see screen-fingerprint-test.js).
-const os = require('os');
 const systemSettings = require('./system-settings');
 const { sleepMs } = require('./utils');
 
@@ -84,9 +83,6 @@ const relevantSettingForProbe = {
 let originalSettings = null;
 
 const saveOriginalSettings = () => {
-  if (os.platform() !== 'darwin') {
-    return;
-  }
   originalSettings = {
     timezone: systemSettings.getTimezone(),
     keyboardLayout: systemSettings.getKeyboardLayout(),
@@ -207,10 +203,6 @@ const applyConfig = (applied) => {
 // settings fingerprint page, then restore prior OS settings.
 // `runPageTest` is injected from test.js (websocket/session helper).
 const runSettingsFingerprintTests = async (browserSession, { runPageTest }) => {
-  if (os.platform() !== 'darwin') {
-    log('settings fingerprinting: skipping (macOS only)');
-    return {};
-  }
   if (!originalSettings) {
     saveOriginalSettings();
   }

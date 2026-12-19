@@ -1,6 +1,5 @@
 // Screen fingerprinting: change display mode A → B, probe in a fresh browser
 // on three first-party domains each time, then score stability vs farbling.
-const os = require('os');
 const systemSettings = require('./system-settings');
 const { sleepMs } = require('./utils');
 
@@ -21,9 +20,6 @@ const screenSizeKey = ({ width, height }) => `${width}x${height}`;
 let originalScreenSize = null;
 
 const saveOriginalScreenSize = () => {
-  if (os.platform() !== 'darwin') {
-    return;
-  }
   originalScreenSize = systemSettings.getScreenSize();
   log('screen fingerprinting: saved', originalScreenSize);
 };
@@ -125,10 +121,6 @@ const mergeScreenFingerprintResults = (perSetting) => {
 // screen fingerprint page, then restore prior display size.
 // `runPageTest` is injected from test.js.
 const runScreenFingerprintTests = async (browserSession, { runPageTest }) => {
-  if (os.platform() !== 'darwin') {
-    log('screen fingerprinting: skipping (macOS only)');
-    return {};
-  }
   if (!originalScreenSize) {
     saveOriginalScreenSize();
   }

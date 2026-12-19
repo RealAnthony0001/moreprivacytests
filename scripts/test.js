@@ -16,7 +16,7 @@ const dateFormat = require('dateformat');
 const os = require('os');
 const process = require('process');
 const render = require('./render');
-const { DesktopBrowser } = os.platform() === 'darwin' ? require('./desktop.js') : require('./desktop-linux.js');
+const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey } = require('./utils');
@@ -753,9 +753,6 @@ const readConfig = (commandLineData) => {
   }
   if (config.extension) {
     config.extension = validateExtensionId(config.extension);
-    if (os.platform() !== 'darwin') {
-      throw new Error('--extension is supported on macOS.');
-    }
   }
   if (config.skip) {
     config.skip = String(config.skip).split(',');
@@ -867,10 +864,8 @@ const main = async () => {
       return;
     }
     const browserSpec = configToBrowserSpec(requested);
-    if (os.platform() === 'darwin') {
-      const browser = createBrowserObject(browserSpec);
-      fs.accessSync(browser._appPath, fs.constants.R_OK);
-    }
+    const browser = createBrowserObject(browserSpec);
+    fs.accessSync(browser._appPath, fs.constants.R_OK);
     config = requested;
     await DesktopBrowser.setGlobalProxyUsageEnabled(false);
     const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();

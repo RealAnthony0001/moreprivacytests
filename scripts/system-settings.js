@@ -247,22 +247,8 @@ const setScreenSize = ({ width, height }) => {
 // Custom test font (Monoton) for settings-fingerprint A/B: installed vs absent.
 const testFontSource = path.join(__dirname, '../assets/fonts/Monoton-Regular.ttf');
 
-const testFontUserDir = () => {
-  const homedir = os.homedir();
-  return {
-    darwin: `${homedir}/Library/Fonts`,
-    linux: `${homedir}/.local/share/fonts`,
-    win32: `${homedir}/AppData/Local/Microsoft/Windows/Fonts`
-  }[process.platform];
-};
-
-const testFontDestination = () => {
-  const dir = testFontUserDir();
-  if (!dir) {
-    throw new Error(`No user font directory for platform ${process.platform}`);
-  }
-  return path.join(dir, 'Monoton-Regular.ttf');
-};
+const testFontDestination = () =>
+  path.join(os.homedir(), 'Library/Fonts/Monoton-Regular.ttf');
 
 // Dock edge (left | bottom | right). Missing key ⇒ bottom (macOS default).
 const getDockOrientation = () => {
