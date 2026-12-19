@@ -92,7 +92,12 @@ class DesktopBrowser {
     this._appName = this._defaults.name;
     const profileCommand = profileFlags[this._defaults.basedOn];
     this._profilePath = profileCommand ? browserProfilePath(browser) : undefined;
-    if (this._defaults.useOpen) {
+    if (browser === 'ardia') {
+      // Ardia uses its own profile root and macOS URL dispatch.
+      this._profilePath = browserProfilePath(browser);
+      this._openUrlCommand = `open -a "${this._appPath}"`;
+      this._launchCommand = `${this._openUrlCommand} --env ARDIA_DATA_DIR="${this._profilePath}"`;
+    } else if (this._defaults.useOpen) {
       const openApp = `open -a "${this._appPath}"`;
       this._openUrlCommand = openApp;
       this._launchCommand = openApp;

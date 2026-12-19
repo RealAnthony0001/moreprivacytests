@@ -23,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         browser:
+          - ardia-nightly
           - brave-nightly
           - firefox-nightly
           - safari-nightly

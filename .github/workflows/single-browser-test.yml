@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - ardia-nightly
           - brave-nightly
           - firefox-nightly
           - safari-nightly

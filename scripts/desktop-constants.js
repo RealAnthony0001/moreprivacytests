@@ -1,4 +1,12 @@
 const macOSdefaultBrowserSettings = {
+  ardia: {
+    name: 'Ardia Nightly',
+    binaryName: 'ardia',
+    basedOn: 'ardia',
+    useOpen: true,
+    postLaunchDelay: 5000,
+    nightlyDmgUrl: process.arch === 'arm64' ? 'https://ardia.dev/nightly' : 'https://ardia.dev/nightly-intel'
+  },
   brave: {
     name: 'Brave Browser Nightly',
     usePkill: true,
