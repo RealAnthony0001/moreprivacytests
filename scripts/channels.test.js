@@ -73,9 +73,13 @@ test('select only Apple Silicon GitHub downloads', () => {
   }
 });
 
-test('run trials only on macOS 26 with Apple Silicon', () => {
-  const host = (platform, arch, version) => ({ platform, arch, release: () => version });
+test('require Apple Silicon and pin macOS 26 in Actions', () => {
+  const host = (platform, arch, version) => ({ platform, arch, ci: true, release: () => version });
   assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '26.2')));
+  const newer = host('darwin', 'arm64', '27.4');
+  assert.throws(() => assertSupportedHost(newer), /macOS 26/);
+  assert.doesNotThrow(() => assertSupportedHost({ ...newer, ci: false }));
+  assert.throws(() => assertSupportedHost({ ...newer, ci: false, arch: 'x64' }), /Apple Silicon/);
   for (const [args, error] of [
     [host('darwin', 'x64', '26.2'), /Apple Silicon/],
     [host('linux', 'arm64', '26.2'), /Apple Silicon/],

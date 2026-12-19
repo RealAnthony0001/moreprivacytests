@@ -78,15 +78,17 @@ const parseBrowserKey = key => {
   return { browser };
 };
 
-// Trials run only on Apple Silicon (arm64) with macOS 26.
+// Pin the OS version in CI while allowing local Apple Silicon Macs.
 const assertSupportedHost = ({
   platform = os.platform(),
   arch = process.arch,
+  ci = process.env.GITHUB_ACTIONS === 'true',
   release = () => childProcess.execSync('sw_vers -productVersion').toString().trim()
 } = {}) => {
   if (platform !== 'darwin' || arch !== 'arm64') {
-    throw new Error(`Tests require macOS 26 on Apple Silicon (arm64), not ${platform} ${arch}`);
+    throw new Error(`Tests require macOS on Apple Silicon (arm64), not ${platform} ${arch}`);
   }
+  if (!ci) return;
   const version = release();
   if (version.split('.')[0] !== '26') {
     throw new Error(`Tests require macOS 26, not macOS ${version}`);
