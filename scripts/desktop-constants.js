@@ -13,7 +13,7 @@ const macOSdefaultBrowserSettings = {
     useOpen: true,
     postLaunchDelay: 5000,
     builds: {
-      nightly: { name: 'Ardia Nightly', url: process.arch === 'arm64' ? 'https://ardia.dev/nightly' : 'https://ardia.dev/nightly-intel' },
+      nightly: { name: 'Ardia Nightly', url: 'https://ardia.dev/nightly' },
       release: { name: 'Ardia', repo: 'ardia-browser/ardia' }
     }
   },

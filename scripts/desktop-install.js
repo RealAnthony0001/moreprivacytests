@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const minimist = require('minimist');
 const { execFileSync } = require('node:child_process');
-const { execSync, parseBrowserKey } = require('./utils');
+const { execSync, parseBrowserKey, assertSupportedHost } = require('./utils');
 const { buildsFor, installedBuild, defaultAppDirectory } = require('./desktop-constants');
 
 const downloadFile = (url, destPath) => {
@@ -31,22 +31,22 @@ const resolvePageReleaseDmgUrl = ({ url }) => {
   throw new Error(`No DMG for macOS ${major} at ${url}`);
 };
 
-const releaseUrl = (browser, release, arch = process.arch) => {
-  const intel = arch === 'x64';
+// Apple Silicon (arm64) disk images only.
+const releaseUrl = (browser, release) => {
   const suffix = browser === 'helium'
-    ? `_${intel ? 'x86_64' : 'arm64'}-macos.dmg`
-    : `Ardia-${release.tag_name.replace(/^v/, '')}${intel ? '-x86_64' : ''}.dmg`;
+    ? '_arm64-macos.dmg'
+    : `Ardia-${release.tag_name.replace(/^v/, '')}.dmg`;
   const asset = release.assets.find(item => item.name.endsWith(suffix));
-  if (!asset) throw new Error(`No ${arch} DMG in ${release.tag_name}`);
+  if (!asset) throw new Error(`No arm64 DMG in ${release.tag_name}`);
   return asset.browser_download_url;
 };
 
-const ladybirdDownload = (manifest, arch = process.arch) => {
+const ladybirdDownload = (manifest) => {
   const asset = [...manifest.releases]
     .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
     .flatMap(release => release.downloads)
-    .find(file => file.platform === 'macOS' && file.architecture === arch && file.name.endsWith('.dmg'));
-  if (!asset) throw new Error(`No Ladybird DMG for macOS ${arch}`);
+    .find(file => file.platform === 'macOS' && file.architecture === 'arm64' && file.name.endsWith('.dmg'));
+  if (!asset) throw new Error('No Ladybird DMG for macOS arm64');
   return asset;
 };
 
@@ -203,6 +203,7 @@ const main = async () => {
     console.error('Examples: node desktop-install firefox  |  node desktop-install ardia helium');
     process.exit(1);
   }
+  assertSupportedHost();
   for (const browserKey of browserKeys) {
     if (remove) {
       removeBrowser(browserKey);

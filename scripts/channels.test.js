@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { parseBrowserKey } = require('./utils');
+const { parseBrowserKey, assertSupportedHost } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
@@ -32,10 +32,14 @@ test('only the six desktop browsers are selected', () => {
 test('Ladybird selects the newest compatible disk image', () => {
   const releases = [1, 3, 2].map(day => ({
     published: `2026-12-0${day}`,
-    downloads: [{ name: `${day}.dmg`, platform: 'macOS', architecture: 'arm64' }]
+    downloads: [
+      { name: `${day}.dmg`, platform: 'macOS', architecture: 'arm64' },
+      { name: `${day + 3}-intel.dmg`, platform: 'macOS', architecture: 'x64' }
+    ]
   }));
-  assert.equal(ladybirdDownload({ releases }, 'arm64').name, '3.dmg');
-  assert.throws(() => ladybirdDownload({ releases }, 'x64'), /No Ladybird/);
+  assert.equal(ladybirdDownload({ releases }).name, '3.dmg');
+  const intelOnly = releases.map(release => ({ ...release, downloads: release.downloads.slice(1) }));
+  assert.throws(() => ladybirdDownload({ releases: intelOnly }), /No Ladybird/);
 });
 
 test('install and launch use the same channel order', async t => {
@@ -58,15 +62,27 @@ test('install and launch use the same channel order', async t => {
   }
 });
 
-test('select the correct architecture for GitHub downloads', () => {
+test('select only Apple Silicon GitHub downloads', () => {
   for (const [browser, names] of [
-    ['helium', ['helium_1_arm64-macos.dmg', 'helium_1_x86_64-macos.dmg']],
-    ['ardia', ['Ardia-1.dmg', 'Ardia-1-x86_64.dmg']]
+    ['helium', ['helium_1_x86_64-macos.dmg', 'helium_1_arm64-macos.dmg']],
+    ['ardia', ['Ardia-1-x86_64.dmg', 'Ardia-1.dmg']]
   ]) {
     const assets = names.map(name => ({ name, browser_download_url: name }));
-    const release = { tag_name: 'v1', assets };
-    assert.equal(releaseUrl(browser, release, 'arm64'), names[0]);
-    assert.equal(releaseUrl(browser, release, 'x64'), names[1]);
+    assert.equal(releaseUrl(browser, { tag_name: 'v1', assets }), names[1]);
+    assert.throws(() => releaseUrl(browser, { tag_name: 'v1', assets: assets.slice(0, 1) }), /No arm64/);
+  }
+});
+
+test('run trials only on macOS 26 with Apple Silicon', () => {
+  const host = (platform, arch, version) => ({ platform, arch, release: () => version });
+  assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '26.2')));
+  for (const [args, error] of [
+    [host('darwin', 'x64', '26.2'), /Apple Silicon/],
+    [host('linux', 'arm64', '26.2'), /Apple Silicon/],
+    [host('win32', 'x64', '26.2'), /Apple Silicon/],
+    [host('darwin', 'arm64', '15.7'), /macOS 26, not macOS 15.7/]
+  ]) {
+    assert.throws(() => assertSupportedHost(args), error);
   }
 });
 

@@ -78,6 +78,21 @@ const parseBrowserKey = key => {
   return { browser };
 };
 
+// Trials run only on Apple Silicon (arm64) with macOS 26.
+const assertSupportedHost = ({
+  platform = os.platform(),
+  arch = process.arch,
+  release = () => childProcess.execSync('sw_vers -productVersion').toString().trim()
+} = {}) => {
+  if (platform !== 'darwin' || arch !== 'arm64') {
+    throw new Error(`Tests require macOS 26 on Apple Silicon (arm64), not ${platform} ${arch}`);
+  }
+  const version = release();
+  if (version.split('.')[0] !== '26') {
+    throw new Error(`Tests require macOS 26, not macOS ${version}`);
+  }
+};
+
 // Browser profiles live under the system temp dir
 const browserProfilePath = (browser, channel = 'nightly') => {
   const name = `${browser}_${channel}_profile`;
@@ -85,6 +100,7 @@ const browserProfilePath = (browser, channel = 'nightly') => {
 };
 
 module.exports = {
+  assertSupportedHost,
   sleepMs,
   execSync,
   exec,

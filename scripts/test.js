@@ -19,7 +19,7 @@ const render = require('./render');
 const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
 const cookieProxy = require('./cookie-proxy');
-const { sleepMs, parseBrowserKey } = require('./utils');
+const { sleepMs, parseBrowserKey, assertSupportedHost } = require('./utils');
 const { observeDomains, runDnsTests } = require('./dns-test.js');
 const systemNetworkSettings = require('./system-network-settings');
 const {
@@ -863,6 +863,7 @@ const main = async () => {
       await showVersions(requested);
       return;
     }
+    assertSupportedHost();
     const browserSpec = configToBrowserSpec(requested);
     const browser = createBrowserObject(browserSpec);
     fs.accessSync(browser._appPath, fs.constants.R_OK);
