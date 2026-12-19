@@ -13,9 +13,12 @@ sh updates.sh
 
 The installer downloads [Ardia Nightly](https://ardia.dev/nightly) for the host architecture and copies the bundle to `Ardia Nightly.app` so it can coexist with `Ardia.app`. Ardia uses its own test profile via `ARDIA_DATA_DIR`.
 
+Supply a trusted nightly build as `/Applications/Helium Nightly.app` or set `HELIUM_NIGHTLY_DMG_URL` to an HTTPS DMG URL before running `sh updates.sh`. The build source is your responsibility. The installer cannot verify the channel of a custom build. Scheduled CI includes Helium when the same repository variable is set. Use a universal DMG for both architectures. Without Helium, select `--browsers=ardia,brave,firefox,safari` locally.
+
 Start `sudo node monitor-dns.js` in another terminal for the DNS tests. Use `--skip=dns` to omit them. Set `CI=true` to skip opening reports and generating screenshots with Puppeteer.
 
 ```sh
+mkdir -p ../results
 CI=true node test --browser=firefox-nightly --out=../results/firefox-nightly-1.json
 CI=true node run-batch --repeats=1
 CI=true node run-batch --browsers=brave-nightly,safari-nightly --repeats=3

@@ -7,10 +7,11 @@ const { execSync, parseBrowserKey } = require('./utils');
 const { macOSdefaultBrowserSettings, defaultAppDirectory } = require('./desktop-constants');
 
 const downloadFile = (url, destPath) => {
-  // Prefer HTTP/1.1, and retry/resume instead of failing.
-  execSync(
-    `curl -L -f --http1.1 --retry 5 --retry-all-errors --retry-delay 2 -C - -o "${destPath}" "${url}"`
-  );
+  if (new URL(url).protocol !== 'https:') throw new Error('Expected an HTTPS installer URL');
+  require('node:child_process').execFileSync('curl', [
+    '-L', '-f', '--http1.1', '--retry', '5', '--retry-all-errors', '--retry-delay', '2',
+    '-C', '-', '-o', destPath, '--', url
+  ]);
 };
 
 // e.g. Safari Technology Preview links on https://developer.apple.com/safari/resources/
@@ -120,6 +121,11 @@ const installFromDmg = async (browserKey, installSettings) => {
 const installBrowser = async browserKey => {
   const { browser } = parseBrowserKey(browserKey);
   const settings = macOSdefaultBrowserSettings[browser];
+  if (browser === 'helium' && !settings.nightlyDmgUrl) {
+    const bundle = path.join(defaultAppDirectory, settings.name + '.app');
+    if (fs.existsSync(bundle)) return;
+    throw new Error(`Supply a nightly build at ${bundle} or set HELIUM_NIGHTLY_DMG_URL`);
+  }
   await installFromDmg(browserKey, { ...settings, appName: settings.name });
 };
 

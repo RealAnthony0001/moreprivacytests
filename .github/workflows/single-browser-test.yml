@@ -11,6 +11,7 @@ on:
           - ardia-nightly
           - brave-nightly
           - firefox-nightly
+          - helium-nightly
           - safari-nightly
         default: brave-nightly
       runners:
@@ -43,6 +44,7 @@ on:
 
 env:
   CI: true
+  HELIUM_NIGHTLY_DMG_URL: ${{ vars.HELIUM_NIGHTLY_DMG_URL }}
   GITHUB_TOKEN: ${{ github.token }}
   # capture-website pulls in puppeteer; CI doesn't generate previews, so skip its Chrome download.
   PUPPETEER_SKIP_DOWNLOAD: true

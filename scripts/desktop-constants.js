@@ -21,6 +21,12 @@ const macOSdefaultBrowserSettings = {
     nightlyDmgUrl: 'https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=osx&lang=en-US',
     postLaunchDelay: 5000
   },
+  helium: {
+    name: 'Helium Nightly',
+    binaryName: 'Helium',
+    basedOn: 'chromium',
+    nightlyDmgUrl: process.env.HELIUM_NIGHTLY_DMG_URL
+  },
   safari: {
     name: 'Safari Technology Preview',
     useOpen: true,

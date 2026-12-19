@@ -7,6 +7,7 @@ on:
 
 env:
   CI: true
+  HELIUM_NIGHTLY_DMG_URL: ${{ vars.HELIUM_NIGHTLY_DMG_URL }}
   GITHUB_TOKEN: ${{ github.token }}
   # capture-website pulls in puppeteer; CI doesn't generate previews, so skip its Chrome download.
   PUPPETEER_SKIP_DOWNLOAD: true
@@ -22,11 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser:
-          - ardia-nightly
-          - brave-nightly
-          - firefox-nightly
-          - safari-nightly
+        browser: >-
+          ${{ fromJSON(vars.HELIUM_NIGHTLY_DMG_URL &&
+          '["ardia-nightly","brave-nightly","firefox-nightly","helium-nightly","safari-nightly"]' ||
+          '["ardia-nightly","brave-nightly","firefox-nightly","safari-nightly"]') }}
         # Five env diversity slots (OS × arch), still numbered 1–5 so
         # render-multiple can aggregate them like prior same-host repetitions.
         # Slot 5 is a second macos-26 run for same-env flake signal.
