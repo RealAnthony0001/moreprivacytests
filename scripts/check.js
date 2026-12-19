@@ -95,14 +95,7 @@ const printComparison = async (inputFiles1, inputFiles2) => {
   return results;
 };
 
-const standardFiles = [
-  'index',
-  'private',
-  'ios',
-  'android',
-  'nightly',
-  'nightly-private'
-];
+const standardFiles = ['nightly'];
 
 const compareResults = async (dateString) => {
   const resultsPath = path.join('../results/', dateString);

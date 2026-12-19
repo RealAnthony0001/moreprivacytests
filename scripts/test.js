@@ -2,8 +2,8 @@
 //
 // Usage: `node test --browser=firefox --out=../firefox.json`
 //        `node test --browser=firefox-nightly --out=../firefox-nightly.json`
-//        `node test --browser=chrome --extension=<store id> --out=../chrome.json`
-//        `node test --browser=chrome --runner=macos-26 --out=../chrome.json`
+//        `node test --browser=brave-nightly --extension=<store id> --out=../brave-nightly.json`
+//        `node test --browser=brave-nightly --runner=macos-26 --out=../brave-nightly.json`
 
 // ## imports
 
@@ -17,8 +17,6 @@ const os = require('os');
 const process = require('process');
 const render = require('./render');
 const { DesktopBrowser } = os.platform() === 'darwin' ? require('./desktop.js') : require('./desktop-linux.js');
-const { AndroidBrowser } = require('./android.js');
-const { IOSBrowser } = require('./iOS.js');
 const WebSocket = require('ws');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey } = require('./utils');
@@ -244,16 +242,11 @@ const runPageTest = async (browserSession, url, timeout) => {
   }
 };
 
-const isMobileBrowser = (browser) =>
-  browser instanceof AndroidBrowser || browser instanceof IOSBrowser;
-
 // Run the main browser tests.
 const runMainTests = async (browserSession, categories) => {
   // Host DNS changes are desktop/macOS-only (networksetup).
-  if (!isMobileBrowser(browserSession.browser)) {
-    const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();
-    systemNetworkSettings.setDNS(preferredNetworkService, CLOUDFLARE_DNS);
-  }
+  const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();
+  systemNetworkSettings.setDNS(preferredNetworkService, CLOUDFLARE_DNS);
   const signal = await runPageTest(browserSession, `${kIframeRootSame}/supercookies.html?mode=write&thirdparty=same`);
   if (!signal.supercookie_write_finished) {
     throw new Error('failed to get signal that the supercookie write finished');
@@ -263,10 +256,6 @@ const runMainTests = async (browserSession, categories) => {
     // Open a new tab.
     await openSessionUrl(browserSession, `${kIframeRootSame}/supercookies.html?mode=read&thirdparty=same`);
     const results = await resultsPromise;
-    // DuckDuckGo needs some personal validation
-    if (browserSession.browser instanceof AndroidBrowser) {
-      await browserSession.browser.highFiveIfNecessary();
-    }
     // Return the main results.
     return results;
   } catch (e) {
@@ -432,9 +421,7 @@ const runTrackingCookieTest = async (browserSession) => {
 //   "supercookies" : { ... } }
 const runTestsStage1 = async ({ browserSession, categories }) => {
   log('stage 1 starting', { sessionId: browserSession.websocket._sessionId, categories });
-  if (!isMobileBrowser(browserSession.browser)) {
-    await DesktopBrowser.setGlobalProxyUsageEnabled(false);
-  }
+  await DesktopBrowser.setGlobalProxyUsageEnabled(false);
   let results = {};
 
   // Start up browser with existing profile
@@ -562,14 +549,11 @@ const runDeviceFingerprintTests = async (browserSession) => {
   }
 };
 
-// Creates the browser object whether android, iOS, or desktop.
-const createBrowserObject = (config) => {
-  return config.android ? new AndroidBrowser(config) : (config.ios ? new IOSBrowser(config) : new DesktopBrowser(config));
-};
+const createBrowserObject = config => new DesktopBrowser(config);
 
 const prepareBrowserSession = async (config, hurry) => {
   const browser = createBrowserObject(config);
-  if (!hurry && browser instanceof DesktopBrowser) {
+  if (!hurry) {
     log('prepareBrowserSession: warm-up starting', { browser: config.browser, hurry });
     const warmupMs = 60000;
     const started = Date.now();
@@ -603,11 +587,11 @@ const runTelemetryTests = async (browserSession) => {
 // Runs privacy tests for a single browser configuration.
 // Returns results in a JSON object.
 const runTests = async (
-  browserSpec, { debug, android, ios, categories, hurry, runner } = { debug: false, hurry: false }) => {
+  browserSpec, { debug, categories, hurry, runner } = { debug: false, hurry: false }) => {
   console.log(categories);
   const timeStarted = new Date().toISOString();
   cookieProxy.simulateTrackingCookies(mitmProxyPort, debug);
-  if (categories.includes('dns') && !android && !ios) {
+  if (categories.includes('dns')) {
     try {
       await observeDomains();
     } catch (e) {
@@ -630,38 +614,36 @@ const runTests = async (
     let testResultsDeviceFingerprint = null;
     let testResultsScreenFingerprint = null;
     let testResultsSettingsFingerprint = null;
-    if (!android && !ios) {
-      await DesktopBrowser.setGlobalProxyUsageEnabled(true, mitmProxyPort);
-      try {
-        const stage2DeadlineMs = browserSpec.browser === 'tor' ? 200000 : 100000;
-        testResultsStage2 = await deadlinePromise(
-          `${browserSpec.browser} stage 2`,
-          runTestsStage2({ browserSession, categories }),
-          stage2DeadlineMs);
-      } finally {
-        await DesktopBrowser.setGlobalProxyUsageEnabled(false);
-      }
-      if (categories.includes('dns')) {
-        testResultsStage3 = await runDnsTests(browserSession);
-      }
-      if (categories.includes('deviceFingerprint')) {
-        testResultsDeviceFingerprint = await deadlinePromise(
-          `${browserSpec.browser} deviceFingerprint`,
-          runDeviceFingerprintTests(browserSession),
-          240000);
-      }
-      if (categories.includes('screenFingerprint')) {
-        testResultsScreenFingerprint = await deadlinePromise(
-          `${browserSpec.browser} screenFingerprint`,
-          runScreenFingerprintTests(browserSession, { runPageTest }),
-          240000);
-      }
-      if (categories.includes('settingsFingerprint')) {
-        testResultsSettingsFingerprint = await deadlinePromise(
-          `${browserSpec.browser} settingsFingerprint`,
-          runSettingsFingerprintTests(browserSession, { runPageTest }),
-          450000);
-      }
+    await DesktopBrowser.setGlobalProxyUsageEnabled(true, mitmProxyPort);
+    try {
+      const stage2DeadlineMs = 100000;
+      testResultsStage2 = await deadlinePromise(
+        `${browserSpec.browser} stage 2`,
+        runTestsStage2({ browserSession, categories }),
+        stage2DeadlineMs);
+    } finally {
+      await DesktopBrowser.setGlobalProxyUsageEnabled(false);
+    }
+    if (categories.includes('dns')) {
+      testResultsStage3 = await runDnsTests(browserSession);
+    }
+    if (categories.includes('deviceFingerprint')) {
+      testResultsDeviceFingerprint = await deadlinePromise(
+        `${browserSpec.browser} deviceFingerprint`,
+        runDeviceFingerprintTests(browserSession),
+        240000);
+    }
+    if (categories.includes('screenFingerprint')) {
+      testResultsScreenFingerprint = await deadlinePromise(
+        `${browserSpec.browser} screenFingerprint`,
+        runScreenFingerprintTests(browserSession, { runPageTest }),
+        240000);
+    }
+    if (categories.includes('settingsFingerprint')) {
+      testResultsSettingsFingerprint = await deadlinePromise(
+        `${browserSpec.browser} settingsFingerprint`,
+        runSettingsFingerprintTests(browserSession, { runPageTest }),
+        450000);
     }
 
     const testResults = Object.assign({}, testResultsStage1, testResultsStage2, testResultsStage3);
@@ -680,11 +662,9 @@ const runTests = async (
         ...testResultsSettingsFingerprint?.settings_fingerprinting
       };
     }
-    const { browser, incognito, tor, nightly, extension } = browserSpec;
+    const { browser, nightly, extension } = browserSpec;
     const allTests = [{
       browser,
-      incognito,
-      tor,
       nightly,
       extension,
       testResults,
@@ -696,14 +676,7 @@ const runTests = async (
       ...(runner ? { runner: String(runner) } : {})
     }];
     const timeStopped = new Date().toISOString();
-    let platform;
-    if (android) {
-      platform = 'Android';
-    } else if (ios) {
-      platform = 'iOS';
-    } else {
-      platform = 'Desktop';
-    }
+    const platform = 'Desktop';
     return { all_tests: allTests, git: gitHash(), timeStarted, timeStopped, platform };
   } finally {
     if (!debug && browserSession) {
@@ -763,32 +736,27 @@ const readConfig = (commandLineData) => {
   }
   delete commandLineData._;
   const config = Object.assign({}, defaultConfig, commandLineData);
-  for (const key of ['android', 'ios', 'browserstack', 'nightly', 'incognito', 'tor',
-    'debug', 'kill', 'aggregate', 'hurry', 'versions', 'version']) {
+  const flags = ['browser', 'out', 'filename', 'runner', 'app-dir', 'extension', 'categories', 'skip',
+    'nightly', 'debug', 'kill', 'aggregate', 'hurry', 'versions', 'version'];
+  for (const key of Object.keys(config)) {
+    if (!flags.includes(key)) throw new Error(`Unknown flag: --${key}`);
+  }
+  if ('nightly' in config && !coerceBoolean(config.nightly)) throw new Error('Only nightly builds are supported');
+  for (const key of ['debug', 'kill', 'aggregate', 'hurry', 'versions', 'version']) {
     if (key in config) {
       config[key] = coerceBoolean(config[key]);
     }
   }
   if (config.browser) {
-    config.browser = String(config.browser);
-    // Support --browser=firefox-nightly as an alias for --browser=firefox --nightly
-    const parsed = parseBrowserKey(config.browser);
-    config.browser = parsed.browser;
-    if (parsed.nightly) {
-      config.nightly = true;
-    }
-  }
-  if (!config.browser) {
-    throw new Error('A browser is required (--browser=firefox)');
+    config.browser = parseBrowserKey(config.browser).browser;
+  } else if (!config.kill && !config.version && !config.versions) {
+    throw new Error('A browser is required (--browser=firefox-nightly)');
   }
   if (config.extension) {
     config.extension = validateExtensionId(config.extension);
     if (os.platform() !== 'darwin') {
       throw new Error('--extension is supported on macOS.');
     }
-  }
-  if (config.browserstack && !config.android) {
-    throw new Error('--browserstack requires --android');
   }
   if (config.skip) {
     config.skip = String(config.skip).split(',');
@@ -800,12 +768,8 @@ const readConfig = (commandLineData) => {
     config.categories = [
       'session', 'main', 'misc', 'https', 'trackingCookies'
     ];
-    // DNS leak tests need monitor-dns.js on the Mac; not used for mobile yet.
-    // Device / screen / settings fingerprint probes use a fresh desktop browser.
-    if (!config.android && !config.ios) {
-      config.categories.push(
-        'dns', 'deviceFingerprint', 'screenFingerprint', 'settingsFingerprint');
-    }
+    config.categories.push(
+      'dns', 'deviceFingerprint', 'screenFingerprint', 'settingsFingerprint');
   }
   if (config.skip) {
     for (const skipCategory of config.skip) {
@@ -817,12 +781,7 @@ const readConfig = (commandLineData) => {
 
 const configToBrowserSpec = (config) => ({
   browser: config.browser,
-  nightly: coerceBoolean(config.nightly),
-  incognito: coerceBoolean(config.incognito),
-  android: coerceBoolean(config.android),
-  tor: coerceBoolean(config.tor),
-  ios: coerceBoolean(config.ios),
-  browserstack: coerceBoolean(config.browserstack),
+  nightly: true,
   appDir: config['app-dir'],
   extension: config.extension
 });
@@ -899,20 +858,17 @@ const main = async () => {
   });
   let config;
   try {
-    // Read flags early so Android/iOS runs can skip desktop-only network setup.
     const commandLineData = minimist(process.argv.slice(2));
     config = readConfig(commandLineData);
-    if (!config.android && !config.ios) {
-      await DesktopBrowser.setGlobalProxyUsageEnabled(false);
-      const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();
-      originalDnsIps = systemNetworkSettings.getDNS(preferredNetworkService);
-      saveOriginalScreenSize();
-      saveOriginalSettings();
-      const activeVpnCount = await DesktopBrowser.countActiveVpns();
-      if (activeVpnCount > 0) {
-        console.log(`VPNs detected: ${activeVpnCount}. Please disable all VPNs.`);
-        throw new Error('Active VPN detected.');
-      }
+    await DesktopBrowser.setGlobalProxyUsageEnabled(false);
+    const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();
+    originalDnsIps = systemNetworkSettings.getDNS(preferredNetworkService);
+    saveOriginalScreenSize();
+    saveOriginalSettings();
+    const activeVpnCount = await DesktopBrowser.countActiveVpns();
+    if (activeVpnCount > 0) {
+      console.log(`VPNs detected: ${activeVpnCount}. Please disable all VPNs.`);
+      throw new Error('Active VPN detected.');
     }
     log({ config });
     if (config.kill) {
@@ -936,13 +892,7 @@ const main = async () => {
   } catch (e) {
     log(e);
     try {
-      if (config?.ios) {
-        await IOSBrowser.logUiHierarchy('UI hierarchy at testing failure');
-      } else if (config?.android) {
-        await AndroidBrowser.logUiHierarchy('UI hierarchy at testing failure');
-      } else { // Desktop browsers
-        await DesktopBrowser.captureScreenshot(failureScreenshotPath);
-      }
+      if (config) await DesktopBrowser.captureScreenshot(failureScreenshotPath);
     } catch (screenshotError) {
       log('failure screenshot failed', screenshotError);
     }

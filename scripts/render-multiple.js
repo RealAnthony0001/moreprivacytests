@@ -1,21 +1,5 @@
 // Merge per-browser result JSON files from a directory and render summary pages.
-//
-// Results are named:
-//   <browser>[-private]-<repetition>.json
-//   android-<browser>-<repetition>.json
-//   ios-<browser>-<repetition>.json
-//   chrome[-<extension-slug>]-<repetition>.json   (extensions page)
-//
-// Desktop examples:
-//   tor-nightly-1.json          -> nightly
-//   tor-nightly-private-1.json  -> nightly-private
-//   brave-1.json                -> index
-//   brave-private-1.json        -> private
-//
-// Extensions (all files -> one page):
-//   node render-multiple --dir=../artifacts --pages=extensions --out-dir=..
-//
-// Usage: node render-multiple --dir=../artifacts [--out-dir=..] [--pages=...]
+// node render-multiple --dir=../artifacts --out-dir=..
 
 const fs = require('fs');
 const path = require('node:path');
@@ -23,14 +7,8 @@ const minimist = require('minimist');
 const { groupBy, maxBy } = require('lodash');
 const { render } = require('./render');
 
-const PAGE_NAMES = [
-  'index',
-  'private',
-  'nightly',
-  'nightly-private',
-  'android',
-  'ios'
-];
+const { macOSdefaultBrowserSettings } = require('./desktop-constants');
+const PAGE_NAMES = ['nightly'];
 
 const walkJsonFiles = (dir) => {
   const results = [];
@@ -45,25 +23,9 @@ const walkJsonFiles = (dir) => {
   return results;
 };
 
-// Parse "<optional-platform-><browser>[-private]-<rep>" into a summary page name.
-const pageFromBasename = (basename) => {
-  if (basename.startsWith('android-')) {
-    return 'android';
-  }
-  if (basename.startsWith('ios-')) {
-    return 'ios';
-  }
-  // Strip trailing repetition: brave-private-1 -> brave-private
-  let browser = basename.replace(/-\d+$/, '');
-  const isPrivate = browser.endsWith('-private');
-  if (isPrivate) {
-    browser = browser.slice(0, -'-private'.length);
-  }
-  const isNightly = browser.includes('nightly');
-  if (isPrivate) {
-    return isNightly ? 'nightly-private' : 'private';
-  }
-  return isNightly ? 'nightly' : 'index';
+const pageFromBasename = basename => {
+  const match = /^([a-z]+)-nightly-\d+$/.exec(basename);
+  return match && Object.hasOwn(macOSdefaultBrowserSettings, match[1]) ? 'nightly' : null;
 };
 
 const bucketFiles = (jsonFiles) => {
@@ -97,7 +59,6 @@ const removeMinorityVersions = (files) => {
       browser: test.browser,
       key: [
         test.browser,
-        test.tor ? 'tor' : '',
         test.extension || ''
       ].filter(Boolean).join('-'),
       version: test.reportedVersion

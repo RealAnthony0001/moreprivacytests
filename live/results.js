@@ -235,15 +235,13 @@ app.get('/me', async (req, res) => {
   try {
     const { sessionId } = req.query;
     const testResults = processResults(sessionResults.get(sessionId));
-    const data = { all_tests: [{ browser: 'mine', incognito: false, nightly: false, testResults }], git: 'fake_git_string' };
+    const data = { all_tests: [{ browser: 'mine', testResults }], git: 'fake_git_string' };
     const page = await contentPage({
       results: data,
       title: 'PrivacyTests.org: my browser',
       basename: 'basename',
       previewImageUrl: null,
       tableTitle: 'my browser',
-      nightly: false,
-      incognito: false,
       testMyBrowser: true
     });
     console.log(page);

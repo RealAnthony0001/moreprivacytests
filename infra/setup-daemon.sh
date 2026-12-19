@@ -145,6 +145,6 @@ sudo chmod 644 "$dest"
 sudo launchctl bootstrap system "$dest"
 
 echo "LaunchDaemon ${svc_name} is loaded for ${user}."
-echo "It starts at boot after the disk is unlocked. iOS jobs still need a logged-in Aqua session."
+echo "It starts at boot after the disk is unlocked."
 echo "The old LaunchAgents were moved to ${disabled_dir}."
 echo "Do not run ./svc.sh install or ./svc.sh start; that would register a second listener."

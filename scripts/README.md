@@ -1,88 +1,24 @@
-# PrivacyTests.org tests
+# Nightly desktop tests
 
-This directory includes scripts to run browser privacy tests (fingerprinting resistance, partitioning between websites, etc.), save the results to a JSON file, and render those results in web pages.
+Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
 
-## Set up
+From this directory, use Node 24 and run
 
-PrivacyTests can run tests on browser on Mac, iOS and Android. Depending on the platform, you will need to install a few things. (Linux and Windows are not currently supported.)
-
-### On Mac
-
-```
+```sh
+PUPPETEER_SKIP_DOWNLOAD=true npm ci
 brew install mkcert
 mkcert -install
+sh updates.sh
 ```
 
-You may need to set Settings > Privacy & Security > Full Disk Access > Terminal > (enabled)
+Start `sudo node monitor-dns.js` in another terminal for the DNS tests. Use `--skip=dns` to omit them. Set `CI=true` to skip opening reports and generating screenshots with Puppeteer.
 
-### iOS
-
-You will need to use a Mac to run iOS tests. On the command line, enter:
-
-```
-brew install ideviceinstaller
+```sh
+CI=true node test --browser=firefox-nightly --out=../results/firefox-nightly-1.json
+CI=true node run-batch --repeats=1
+CI=true node run-batch --browsers=brave-nightly,safari-nightly --repeats=3
 ```
 
-### Android
+The default batch runs five trials per browser and writes nightly.json and nightly.html under ../artifacts/nightly. Bare browser names also select nightly builds. Safari uses Technology Preview, following upstream. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
 
-```
-brew cask install android-platform-tools
-```
-
-### Finally
-
-On all platforms:
-
-`npm install`
-
-You're ready to go!
-
-## Usage
-
-Run tests with command-line flags. `--browser` is required:
-
-`node test --browser=firefox --out=../firefox.json`
-
-Options:
-
-* `--browser=firefox`: the browser to test (chrome, firefox, brave, opera, edge, vivaldi, etc.)
-* `--android`: run on Android
-* `--ios`: run on iOS
-* `--incognito`: run tests in private browsing windows
-* `--tor`: run in Tor windows (Brave)
-* `--nightly`: use nightly browser builds where applicable
-* `--aggregate`: combine results in the rendered output (enabled by default)
-* `--debug`: don't close the browser after the test is done
-* `--app-dir=/path/to/apps`: directory containing browsers (default: `/Applications/`)
-* `--filename=my-results`: filename prefix for results files
-* `--out=./results.json`: full path for the results JSON file
-* `--categories=misc,https`: limit test categories (`main`, `misc`, `https`, `session`, `trackingCookies`, `dns`, `deviceFingerprint`, `settingsFingerprint`)
-* `--skip=dns`: skip test categories
-* `--hurry`: skip the 60s feature-flag warmup on desktop
-* `--kill`: quit all desktop browsers
-* `--versions`: print installed browser versions
-
-For example:
-
-`node test --browser=firefox --filename=temp`
-
-writes results to `temp*`
-
-## Publishing the website
-
-The live site is the sibling repo [privacytests-website](https://github.com/privacytests/privacytests-website). Clone it next to `privacytests.org` (or set `WEBSITE_DIR`). Then:
-
-1. `node prepare <YYYYMMDD>` — copies rendered results into the website repo and `git add`s them
-2. Commit and push in `privacytests-website` (and any related copy changes here, e.g. `assets/copy/news.md`)
-3. `node bump` — bumps the local issue number
-
-Running tests does not require the website checkout.
-
-## Development
-
-To hack on the code, and get fast feedback, use:
-
-`npm run develop`
-
-When you run browser tests, when they complete the /results.html page will be updated. If you save a change to render.js, the page will also be updated.
-
+To combine separate trial files named like firefox-nightly-1.json, run `CI=true node render-multiple --dir=../artifacts --out-dir=..`. Keep the original JSON files for reproducibility.

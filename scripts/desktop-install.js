@@ -13,68 +13,6 @@ const downloadFile = (url, destPath) => {
   );
 };
 
-const compareVersions = (a, b) => {
-  // Treat alpha markers as version separators so 16.0a8 -> 16.0.8.
-  const partsA = a.replace(/a/gi, '.').split('.').map(Number);
-  const partsB = b.replace(/a/gi, '.').split('.').map(Number);
-  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
-    const diff = (partsA[i] || 0) - (partsB[i] || 0);
-    if (diff !== 0) {
-      return diff;
-    }
-  }
-  return 0;
-};
-
-const macDmgArch = () => (process.arch === 'arm64' ? 'arm64' : 'x86_64');
-
-// GitHub releases, or another API with the same latest-release JSON shape.
-// `{arch}` in assetPattern is replaced with arm64 or x86_64.
-const resolveReleaseAssetUrl = ({ repo, apiUrl, assetPattern }) => {
-  const patternSource = assetPattern.replaceAll('{arch}', macDmgArch());
-  const url = apiUrl ?? `https://api.github.com/repos/${repo}/releases/latest`;
-  const curlHeaders = [
-    `-H "Accept: ${apiUrl ? 'application/json' : 'application/vnd.github+json'}"`,
-    '-H "User-Agent: privacytests.org-desktop-install"'
-  ];
-  if (!apiUrl && process.env.GITHUB_TOKEN) {
-    curlHeaders.push(`-H "Authorization: Bearer ${process.env.GITHUB_TOKEN}"`);
-  }
-  const release = JSON.parse(
-    execSync(`curl -sL ${curlHeaders.join(' ')} "${url}"`, { encoding: 'utf8' })
-  );
-  const source = repo ?? apiUrl;
-  if (!Array.isArray(release.assets)) {
-    throw new Error(`Release API error for ${source}: ${release.message ?? JSON.stringify(release)}`);
-  }
-  const pattern = new RegExp(patternSource);
-  const asset = release.assets.find((entry) => pattern.test(entry.name));
-  if (!asset) {
-    throw new Error(`No asset matching ${patternSource} in ${source} release ${release.tag_name}`);
-  }
-  return asset.browser_download_url;
-};
-
-const resolveDirectoryReleaseDmgUrl = ({ listUrl, dmgUrlTemplate, versionPattern }) => {
-  const listing = execSync(`curl -sL "${listUrl}"`, { encoding: 'utf8' });
-  const pattern = new RegExp(versionPattern ?? 'href=["\']?v?(\\d+(?:\\.\\d+)+)/?["\' >]', 'gi');
-  const versions = [...listing.matchAll(pattern)].map((match) => match[1]);
-  if (versions.length === 0) {
-    throw new Error(`No versions found at ${listUrl}`);
-  }
-  const version = [...new Set(versions)].sort(compareVersions).at(-1);
-  return dmgUrlTemplate.replaceAll('{version}', version);
-};
-
-// e.g. Tor's download-macos.json: { "binary": "https://.../tor-browser-macos-….dmg", ... }
-const resolveJsonReleaseDmgUrl = ({ url }) => {
-  const release = JSON.parse(execSync(`curl -sL "${url}"`, { encoding: 'utf8' }));
-  if (!release.binary) {
-    throw new Error(`No binary URL in ${url}`);
-  }
-  return release.binary;
-};
-
 // e.g. Safari Technology Preview links on https://developer.apple.com/safari/resources/
 // — pick the DMG whose label matches the host's macOS major version.
 const resolvePageReleaseDmgUrl = ({ url }) => {
@@ -91,75 +29,8 @@ const resolvePageReleaseDmgUrl = ({ url }) => {
   throw new Error(`No DMG for macOS ${major} at ${url}`);
 };
 
-const resolveSparkleReleaseDmgUrl = ({ appcastUrl, dmgUrlTemplate }) => {
-  const appcast = execSync(`curl -sL "${appcastUrl}"`, { encoding: 'utf8' });
-  const versionMatch = appcast.match(/<sparkle:version>([^<]+)<\/sparkle:version>/) ||
-    appcast.match(/<title>(\d+(?:\.\d+)+)<\/title>/);
-  if (!versionMatch) {
-    throw new Error(`No Sparkle version found in ${appcastUrl}`);
-  }
-  return dmgUrlTemplate.replaceAll('{version}', versionMatch[1]);
-};
-
-const appDisplayName = (settings, nightly) =>
-  nightly ? (settings.nightlyName ?? settings.name) : settings.name;
-
-const hasNightlyInstallMethod = (settings) =>
-  !!(settings.nightlyBrewCask || settings.nightlyDmgUrl || settings.nightlyPkgUrl ||
-     settings.nightlyDirectoryRelease || settings.nightlyGithubRelease ||
-     settings.nightlyJsonRelease || settings.nightlyPageRelease ||
-     settings.nightlySparkleRelease);
-
-const resolveInstallSettings = (settings, nightly) => {
-  if (!nightly) {
-    return {
-      appName: settings.name,
-      brewCask: settings.brewCask,
-      brewCaskInstalledName: settings.brewCaskInstalledName,
-      preinstalled: settings.preinstalled,
-      pkgUrl: settings.pkgUrl,
-      dmgUrl: settings.dmgUrl,
-      githubRelease: settings.githubRelease,
-      directoryRelease: settings.directoryRelease,
-      jsonRelease: settings.jsonRelease,
-      pageRelease: settings.pageRelease,
-      sparkleRelease: settings.sparkleRelease
-    };
-  }
-  return {
-    appName: settings.nightlyName ?? settings.name,
-    brewCask: settings.nightlyBrewCask ?? settings.brewCask,
-    brewCaskInstalledName: settings.nightlyBrewCaskInstalledName ?? settings.brewCaskInstalledName,
-    preinstalled: hasNightlyInstallMethod(settings) ? false : settings.preinstalled,
-    pkgUrl: settings.nightlyPkgUrl,
-    dmgUrl: settings.nightlyDmgUrl,
-    githubRelease: settings.nightlyGithubRelease,
-    directoryRelease: settings.nightlyDirectoryRelease,
-    jsonRelease: settings.nightlyJsonRelease,
-    pageRelease: settings.nightlyPageRelease,
-    sparkleRelease: settings.nightlySparkleRelease
-  };
-};
-
-const getDmgUrl = (installSettings) => {
-  if (installSettings.pageRelease) {
-    return resolvePageReleaseDmgUrl(installSettings.pageRelease);
-  }
-  if (installSettings.jsonRelease) {
-    return resolveJsonReleaseDmgUrl(installSettings.jsonRelease);
-  }
-  if (installSettings.directoryRelease) {
-    return resolveDirectoryReleaseDmgUrl(installSettings.directoryRelease);
-  }
-  if (installSettings.sparkleRelease) {
-    return resolveSparkleReleaseDmgUrl(installSettings.sparkleRelease);
-  }
-  if (installSettings.githubRelease) {
-    return resolveReleaseAssetUrl(installSettings.githubRelease);
-  }
-  return installSettings.dmgUrl;
-};
-
+const getDmgUrl = ({ nightlyPageRelease, nightlyDmgUrl }) =>
+  nightlyPageRelease ? resolvePageReleaseDmgUrl(nightlyPageRelease) : nightlyDmgUrl;
 const verifyInstaller = (installerPath, expectedKind) => {
   const { size } = fs.statSync(installerPath);
   if (size < 1024 * 1024) {
@@ -246,124 +117,19 @@ const installFromDmg = async (browserKey, installSettings) => {
   }
 };
 
-const installFromPkg = async (browserKey, installSettings) => {
-  const pkgPath = path.join(os.tmpdir(), `${browserKey}.pkg`);
-  const destApp = path.join(defaultAppDirectory, `${installSettings.appName}.app`);
-
-  try {
-    console.log(`Downloading ${browserKey} from ${installSettings.pkgUrl}`);
-    downloadFile(installSettings.pkgUrl, pkgPath);
-    verifyInstaller(pkgPath, 'PKG');
-
-    if (fs.existsSync(destApp)) {
-      execSync(`sudo rm -rf "${destApp}"`);
-    }
-    execSync(`sudo installer -pkg "${pkgPath}" -target /`);
-    if (!fs.existsSync(destApp)) {
-      throw new Error(`PKG install did not create ${destApp}`);
-    }
-    console.log(`Installed ${path.basename(destApp)} to ${defaultAppDirectory}`);
-  } finally {
-    await fsPromises.unlink(pkgPath).catch(() => {});
-  }
-};
-
-const installFromBrewCask = (browserKey, installSettings) => {
-  const finalAppPath = path.join(defaultAppDirectory, `${installSettings.appName}.app`);
-  const brewAppName = installSettings.brewCaskInstalledName ?? installSettings.appName;
-  const brewAppPath = path.join(defaultAppDirectory, `${brewAppName}.app`);
-  const needsRename = brewAppName !== installSettings.appName;
-
-  console.log(`Installing ${browserKey} via brew cask ${installSettings.brewCask}`);
-  if (needsRename && fs.existsSync(finalAppPath)) {
-    execSync(`rm -rf "${brewAppPath}"`);
-    execSync(`mv "${finalAppPath}" "${brewAppPath}"`);
-  }
-  execSync(`brew install --cask ${installSettings.brewCask}`);
-  if (!fs.existsSync(brewAppPath)) {
-    throw new Error(`brew cask ${installSettings.brewCask} did not create ${brewAppPath}`);
-  }
-  if (needsRename) {
-    if (fs.existsSync(finalAppPath)) {
-      execSync(`rm -rf "${finalAppPath}"`);
-    }
-    execSync(`mv "${brewAppPath}" "${finalAppPath}"`);
-  }
-  execSync(`xattr -cr "${finalAppPath}"`);
-  console.log(`Installed ${path.basename(finalAppPath)} to ${defaultAppDirectory}`);
-};
-
-const getAppPath = (settings, nightly) =>
-  path.join(defaultAppDirectory, `${appDisplayName(settings, nightly)}.app`);
-
-const installBrowser = async (browserKey) => {
-  const { browser, nightly } = parseBrowserKey(browserKey);
+const installBrowser = async browserKey => {
+  const { browser } = parseBrowserKey(browserKey);
   const settings = macOSdefaultBrowserSettings[browser];
-  if (!settings) {
-    throw new Error(`Unknown browser "${browserKey}"`);
-  }
-  if (nightly && !settings.nightlyName && !hasNightlyInstallMethod(settings)) {
-    throw new Error(`Browser "${browser}" has no nightly/early-release install configured`);
-  }
-
-  const installSettings = resolveInstallSettings(settings, nightly);
-
-  if (installSettings.preinstalled) {
-    const appPath = getAppPath(settings, nightly);
-    if (!fs.existsSync(appPath)) {
-      throw new Error(`Browser "${browserKey}" is not installed at ${appPath}`);
-    }
-    console.log(`${installSettings.appName} is preinstalled at ${appPath}`);
-    return;
-  }
-  if (installSettings.brewCask) {
-    installFromBrewCask(browserKey, installSettings);
-    return;
-  }
-  if (installSettings.pkgUrl) {
-    await installFromPkg(browserKey, installSettings);
-    return;
-  }
-  if (installSettings.dmgUrl || installSettings.githubRelease ||
-      installSettings.directoryRelease || installSettings.jsonRelease ||
-      installSettings.pageRelease || installSettings.sparkleRelease) {
-    await installFromDmg(browserKey, installSettings);
-    return;
-  }
-  throw new Error(`No install method configured for browser "${browserKey}"`);
+  await installFromDmg(browserKey, { ...settings, appName: settings.name });
 };
 
 const removeBrowser = (browserKey) => {
-  const { browser, nightly } = parseBrowserKey(browserKey);
-  const settings = macOSdefaultBrowserSettings[browser];
-  if (!settings) {
-    throw new Error(`Unknown browser "${browserKey}"`);
-  }
-  const installSettings = resolveInstallSettings(settings, nightly);
-  if (installSettings.preinstalled) {
-    throw new Error(`Cannot remove preinstalled browser "${browserKey}"`);
-  }
-  if (installSettings.brewCask) {
-    const brewAppName = installSettings.brewCaskInstalledName ?? installSettings.appName;
-    const brewAppPath = path.join(defaultAppDirectory, `${brewAppName}.app`);
-    const appPath = getAppPath(settings, nightly);
-    if (brewAppName !== installSettings.appName && fs.existsSync(appPath)) {
-      execSync(`rm -rf "${brewAppPath}"`);
-      execSync(`mv "${appPath}" "${brewAppPath}"`);
-    }
-    execSync(`brew uninstall --cask ${installSettings.brewCask}`);
-    if (fs.existsSync(appPath)) {
-      execSync(`rm -rf "${appPath}"`);
-    }
-    console.log(`Uninstalled brew cask ${installSettings.brewCask}`);
-    return;
-  }
-  const appPath = getAppPath(settings, nightly);
+  const { browser } = parseBrowserKey(browserKey);
+  const appPath = path.join(defaultAppDirectory, macOSdefaultBrowserSettings[browser].name + '.app');
   if (!fs.existsSync(appPath)) {
     throw new Error(`Browser "${browserKey}" is not installed at ${appPath}`);
   }
-  const rmCommand = installSettings.pkgUrl ? `sudo rm -rf "${appPath}"` : `rm -rf "${appPath}"`;
-  execSync(rmCommand);
+  fs.rmSync(appPath, { recursive: true });
   console.log(`Removed ${path.basename(appPath)} from ${defaultAppDirectory}`);
 };
 

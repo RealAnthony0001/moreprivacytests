@@ -1,4 +1,6 @@
-# Privacy Tests
+# More Privacy Tests
+
+This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares normal desktop windows on macOS. The nightly suite includes Brave Nightly, Firefox Nightly and Safari Technology Preview. See the [runner instructions](scripts/README.md).
 
 ## ⚠️ WARNING ⚠️ ##
 

@@ -1,13 +1,7 @@
 // Run privacy tests for a list of browsers with repeats, then merge
 // results and render a single platform HTML page.
 //
-// Usage (from scripts/):
-//   node run-batch --ios
-//   node run-batch --android --browsers=chrome,firefox --repeats=5
-//   node run-batch --browsers=chrome,firefox,safari --out-dir=../artifacts/desktop
-//   node run-batch --ios --out-dir=../artifacts/ios --skip-render
-//
-// Mobile requires Appium on port 4723 and a connected device.
+// node run-batch --browsers=brave-nightly,firefox-nightly --repeats=5
 
 const fs = require('fs');
 const path = require('node:path');
@@ -16,40 +10,16 @@ const minimist = require('minimist');
 const { render } = require('./render');
 const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 
-const DEFAULT_BROWSERS = {
-  ios: [
-    'brave',
-    'chrome',
-    'duckduckgo',
-    'edge',
-    'firefox',
-    'focus',
-    'safari',
-    'vivaldi',
-    'onion'
-  ],
-  android: [
-    'brave',
-    'chrome',
-    'duckduckgo',
-    'edge',
-    'firefox',
-    'focus',
-    'opera',
-    'samsung',
-    'tor',
-    'vivaldi',
-    'yandex'
-  ],
-  desktop: Object.keys(macOSdefaultBrowserSettings)
-};
+const { parseBrowserKey } = require('./utils');
+
+const DEFAULT_BROWSERS = Object.keys(macOSdefaultBrowserSettings).map(name => name + '-nightly');
 
 const PASSTHROUGH_FLAGS = [
-  'categories', 'skip', 'hurry', 'debug', 'incognito', 'nightly', 'browserstack', 'app-dir'
+  'categories', 'skip', 'hurry', 'debug', 'app-dir'
 ];
 
 const KNOWN_FLAGS = new Set([
-  'ios', 'android', 'browsers', 'repeats', 'out-dir', 'skip-render',
+  'browsers', 'repeats', 'out-dir', 'skip-render',
   ...PASSTHROUGH_FLAGS
 ]);
 
@@ -61,7 +31,7 @@ const parseArgs = () => {
     },
     string: ['browsers', 'out-dir', 'categories', 'skip', 'app-dir'],
     boolean: [
-      'ios', 'android', 'skip-render', 'hurry', 'debug', 'incognito', 'nightly', 'browserstack'
+      'skip-render', 'hurry', 'debug'
     ]
   });
   if (args._.length > 0) {
@@ -72,17 +42,13 @@ const parseArgs = () => {
     console.error(`Unknown flag(s): ${unknownFlags.map((f) => `--${f}`).join(', ')}`);
     process.exit(1);
   }
-  if (args.ios && args.android) {
-    throw new Error('Use only one of --ios or --android (omit both for desktop).');
-  }
-
-  const platform = args.ios ? 'ios' : (args.android ? 'android' : 'desktop');
-  const platformFlag = args.ios ? '--ios' : (args.android ? '--android' : null);
+  const platform = 'nightly';
   const outDir = args['out-dir'] || path.join('..', 'artifacts', platform);
 
   const browsers = args.browsers
     ? String(args.browsers).split(',').map(s => s.trim()).filter(Boolean)
-    : DEFAULT_BROWSERS[platform];
+    : DEFAULT_BROWSERS;
+  const keys = browsers.map(key => parseBrowserKey(key).browser + '-nightly');
   const repeats = Number(args.repeats);
   if (!Number.isInteger(repeats) || repeats < 1) {
     throw new Error('--repeats must be a positive integer');
@@ -100,8 +66,7 @@ const parseArgs = () => {
 
   return {
     platform,
-    platformFlag,
-    browsers,
+    browsers: keys,
     repeats,
     outDir,
     skipRender: args['skip-render'] === true,
@@ -109,10 +74,9 @@ const parseArgs = () => {
   };
 };
 
-const runOne = ({ browser, outPath, platformFlag, extraFlags }) => {
+const runOne = ({ browser, outPath, extraFlags }) => {
   const cmdArgs = [
     'test',
-    ...(platformFlag ? [platformFlag] : []),
     `--browser=${browser}`,
     `--out=${outPath}`,
     ...extraFlags
@@ -141,7 +105,7 @@ const mergeResultsFiles = (files, outPath) => {
 
 const main = async () => {
   const {
-    platform, platformFlag, browsers, repeats, outDir, skipRender, extraFlags
+    platform, browsers, repeats, outDir, skipRender, extraFlags
   } = parseArgs();
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -150,7 +114,7 @@ const main = async () => {
   for (const browser of browsers) {
     for (let i = 1; i <= repeats; i++) {
       const outPath = path.join(outDir, `${browser}-${i}.json`);
-      const ok = runOne({ browser, outPath, platformFlag, extraFlags });
+      const ok = runOne({ browser, outPath, extraFlags });
       if (!ok) {
         failures.push(`${browser} repeat ${i}`);
         console.error(`FAILED: ${browser} repeat ${i}`);

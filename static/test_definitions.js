@@ -144,7 +144,7 @@ export const tests = async () => {
           return blobResponse.text();
         } catch (e) {
           // Same-site blob fetch failure: URL isn't usable across contexts here
-          // (common on iOS / some Android browsers). Cross-site failure is a pass signal.
+          // Cross-site failure is a pass signal.
           if (same) {
             throw new Error('Unsupported');
           }

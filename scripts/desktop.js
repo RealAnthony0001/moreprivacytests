@@ -15,10 +15,10 @@ const profileFlags = {
   safari: undefined
 };
 
-const browserPath = ({ browser, nightly, appDir }) => {
+const browserPath = ({ browser, appDir }) => {
   const browserValues = macOSdefaultBrowserSettings[browser];
   const binaryName = browserValues.binaryName ?? browserValues.name;
-  const appName = nightly ? browserValues.nightlyName : browserValues.name;
+  const appName = browserValues.name;
   const appDirFinal = appDir ?? defaultAppDirectory;
   const fullBinaryPath = joinDir(appDirFinal, `${appName}.app`, defaultBinaryPath);
   const executablePath1 = joinDir(fullBinaryPath, binaryName);
@@ -29,27 +29,6 @@ const browserPath = ({ browser, nightly, appDir }) => {
 // global state
 let proxyUsageState = false;
 let preferredNetworkService;
-
-// TODO: Make this a generic capability for any browser
-const fixOperaPreferences = async (file) => {
-  const raw = await fsPromises.readFile(file);
-  const json = JSON.parse(raw);
-  json.ui.warn_on_quitting_opera_with_multiple_tabs = false;
-  await fsPromises.writeFile(file, JSON.stringify(json));
-  console.log('fixed Opera preferences in', file);
-};
-
-const fixZenPreferences = async (file) => {
-  let content = (await fsPromises.readFile(file)).toString();
-  if (content.includes('zen.welcome-screen.seen')) {
-    content = content.replace(
-      'user_pref("zen.welcome-screen.seen", false)',
-      'user_pref("zen.welcome-screen.seen", true)');
-  } else {
-    content += '\nuser_pref("zen.welcome-screen.seen", true);';
-  }
-  await fsPromises.writeFile(file, content);
-};
 
 const firefoxPreferenceEntries = () => {
   const acceptedDate = Date.now().toString();
@@ -90,65 +69,35 @@ const fixFirefoxPreferences = async (file) => {
   console.log('fixed Firefox preferences in', file);
 };
 
-const fixTorPreferences = async (file) => {
-  await setFirefoxPreferences(file, [
-    ...firefoxPreferenceEntries(),
-    ['torbrowser.settings.quickstart.enabled', true],
-    ['extensions.torlauncher.prompt_at_startup', false]
-  ]);
-  console.log('fixed Tor Browser preferences in', file);
-};
-
-const fixSafari = (incognito, nightly) => {
-  const name = nightly ? 'SafariTechnologyPreview' : 'Safari';
+const fixSafari = () => {
+  const name = 'SafariTechnologyPreview';
   execSync(`defaults write com.apple.${name} AlwaysRestoreSessionAtLaunch -bool false`);
-  execSync(`defaults write com.apple.${name} OpenPrivateWindowWhenNotRestoringSessionAtLaunch -bool ${incognito ? 'true' : 'false'}`);
+  execSync(`defaults write com.apple.${name} OpenPrivateWindowWhenNotRestoringSessionAtLaunch -bool false`);
 };
 
 // A Browser object represents a browser we run tests on.
 class DesktopBrowser {
-  constructor ({ browser, executablePath, incognito, tor, nightly, appDir, extension }) {
-    Object.assign(this, { browser, incognito, tor, nightly });
+  constructor ({ browser, executablePath, appDir, extension }) {
+    Object.assign(this, { browser });
     this._defaults = macOSdefaultBrowserSettings[browser];
     this._extensionId = extension ? validateExtensionId(extension) : undefined;
     this._extensionAcknowledged = false;
     if (this._extensionId && this._defaults.basedOn !== 'chromium') {
       throw new Error(
-        `--extension requires a Chromium-based browser such as Chrome or Edge (got ${browser}).`);
-    }
-    if (this._extensionId && incognito) {
-      throw new Error(
-        '--extension applies to a normal window. Incognito does not load extensions.');
+        `--extension requires a Chromium-based browser such as Brave (got ${browser}).`);
     }
     this._version = undefined;
-    this._path = executablePath ?? browserPath({ browser, nightly, appDir });
+    this._path = executablePath ?? browserPath({ browser, appDir });
     this._appPath = this._path.split('.app')[0] + '.app';
-    this._appName = nightly ? this._defaults.nightlyName : this._defaults.name;
+    this._appName = this._defaults.name;
     const profileCommand = profileFlags[this._defaults.basedOn];
-    this._profilePath = profileCommand ? browserProfilePath(browser, { nightly }) : undefined;
+    this._profilePath = profileCommand ? browserProfilePath(browser) : undefined;
     if (this._defaults.useOpen) {
       const openApp = `open -a "${this._appPath}"`;
       this._openUrlCommand = openApp;
-      const launchArgs = [];
-      if (incognito && this._defaults.privateFlag) {
-        launchArgs.push(`--${this._defaults.privateFlag}`);
-      }
-      if (tor && this._defaults.torFlag) {
-        launchArgs.push(`--${this._defaults.torFlag}`);
-      }
-      if (this._profilePath) {
-        launchArgs.push(`-profile "${this._profilePath}"`);
-      }
-      if (launchArgs.length) {
-        const envFlags = this._defaults.env
-          ? Object.entries(this._defaults.env).map(([k, v]) => `--env ${k}=${v}`).join(' ')
-          : '';
-        this._launchCommand = `${openApp}${envFlags ? ' ' + envFlags : ''} --args ${launchArgs.join(' ')}`;
-      } else {
-        this._launchCommand = openApp;
-      }
+      this._launchCommand = openApp;
     } else {
-      const flags = `${incognito ? '--' + this._defaults.privateFlag : ''} ${tor ? '--' + this._defaults.torFlag : ''} ${this._profilePath ? `${profileCommand}"${this._profilePath}"` : ''}`;
+      const flags = `${profileCommand}"${this._profilePath}"`;
       this._command = `"${this._path}" ${flags}`.trim();
     }
     this._processName = this._defaults.binaryName ?? path.basename(this._path);
@@ -192,26 +141,12 @@ class DesktopBrowser {
       await fsPromises.rm(this._profilePath, { recursive: true, force: true, maxRetries: 3 });
       // A wiped profile must re-acknowledge an External Extensions install.
       this._extensionAcknowledged = false;
-    } else {
-      if (this.browser === 'opera') {
-        try {
-          await fixOperaPreferences(path.join(this._profilePath, 'Default', 'Preferences'));
-        } catch (e) {
-          await fixOperaPreferences(path.join(this._profilePath, 'Preferences'));
-        }
-      }
-      if (this.browser === 'zen') {
-        await fixZenPreferences(path.join(this._profilePath, 'prefs.js'));
-      }
     }
-    if (this.browser === 'firefox' || this.browser === 'mullvad' || this.browser === 'librewolf') {
+    if (this.browser === 'firefox') {
       await fixFirefoxPreferences(path.join(this._profilePath, 'prefs.js'));
     }
-    if (this.browser === 'tor') {
-      await fixTorPreferences(path.join(this._profilePath, 'prefs.js'));
-    }
     if (this.browser === 'safari') {
-      fixSafari(this.incognito, this.nightly);
+      fixSafari();
     }
     // After a clean wipe, and again on every relaunch. Chrome installs from
     // this file once and keeps the extension's state while the file remains.
@@ -225,7 +160,7 @@ class DesktopBrowser {
       launchCommand += ' --remote-debugging-port=0 chrome://extensions';
     }
     this._process = exec(launchCommand, this._defaults.useOpen ? {} : { env: this._defaults.env });
-    await sleepMs(this.tor ? this._defaults.torPostLaunchDelay : (this._defaults.postLaunchDelay ?? 2000));
+    await sleepMs(this._defaults.postLaunchDelay ?? 2000);
     await this._logRunningProcesses('after launch');
     // Enable after every launch that still needs it, including DNS's clean start.
     await this.acknowledgeExtension();
@@ -382,10 +317,6 @@ class DesktopBrowser {
     const response = execSync('system_profiler SPDisplaysDataType | grep "UI Looks like:"').toString();
     const [, width, height] = response.match(/(\d+)\sx\s(\d+)/);
     return { width: parseInt(width), height: parseInt(height) };
-  }
-
-  static hasTorWindows (browserName) {
-    return !!macOSdefaultBrowserSettings[browserName].torFlag;
   }
 
   static killAll (browserNames) {

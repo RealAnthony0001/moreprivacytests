@@ -12,10 +12,6 @@ I'm glad you asked! The results show that no browser is perfect. Also, there are
 
 It is difficult to objectively weight the different kinds of tests to produce an objective score. Rather I encourage everyone to examine all the results.
 
-## Why are all iOS browsers so good at state partitioning?
-
-All browsers on iOS are required by Apple to use the WebKit engine (the basis of Safari). That means they have many privacy characteristics in common, including fairly comprehensive (but not perfect) state partitioning.
-
 ## How can I contact the author?
 
 You can email me at contact@privacytests.org or tweet me [@privacytests](https://x.com/privacytests). You can also submit github issues [here](https://github.com/arthuredelstein/privacytests.org/issues).

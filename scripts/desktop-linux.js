@@ -5,51 +5,13 @@ const path = require('node:path');
 const childProcess = require('node:child_process');
 
 const linuxDefaultBrowserSettings = {
-  brave: {
-    command: '/usr/bin/brave-browser',
-    name: 'Brave Browser',
-    nightlyName: 'Brave Browser Nightly',
-    privateFlag: 'incognito',
-    basedOn: 'chromium'
-  },
-  chrome: {
-    command: '/usr/bin/google-chrome',
-    name: 'Google Chrome',
-    nightlyName: 'Google Chrome Nightly',
-    privateFlag: 'incognito',
-    basedOn: 'chromium'
-  },
-  epiphany: {
-    command: '/snap/bin/epiphany',
-    name: 'GNOME Web',
-    privateFlag: '--incognito-mode',
-    basedOn: 'webkit'
-  },
-  firefox: {
-    command: '/snap/bin/firefox',
-    env: { MOZ_DISABLE_AUTO_SAFE_MODE: '1' },
-    name: 'firefox',
-    nightlyName: 'Firefox Nightly',
-    privateFlag: 'private-window',
-    basedOn: 'firefox'
-  }
+  brave: { command: '/usr/bin/brave-browser-nightly', basedOn: 'chromium' },
+  firefox: { command: '/usr/bin/firefox-nightly', basedOn: 'firefox' }
 };
 
 const windowsDefaultBrowserSettings = {
-  brave: {
-    command: 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
-    name: 'Brave Browser',
-    nightlyName: 'Brave Browser Nightly',
-    privateFlag: 'incognito',
-    basedOn: 'chromium'
-  },
-  duckduckgo: {
-    command: 'C:/Users/arthu_3rura6m/AppData/Local/Microsoft/WindowsApps/DuckDuckGo.exe',
-    name: 'DuckDuckGo',
-    nightlyName: 'DuckDuckGo Beta',
-    privateFlag: 'incognito',
-    basedOn: 'chromium'
-  }
+  brave: { command: 'C:/Program Files/BraveSoftware/Brave-Browser-Nightly/Application/brave.exe', basedOn: 'chromium' },
+  firefox: { command: 'C:/Program Files/Firefox Nightly/firefox.exe', basedOn: 'firefox' }
 };
 
 const platform = os.platform();
@@ -62,8 +24,8 @@ const standardFlags = {
       '--no-default-browser-check'
     ]
   },
-  firefox: { profile: '--profile ' },
-  webkit: { profile: '--profile ' }
+  firefox: { profile: '--profile ', other: [] },
+  webkit: { profile: '--profile ', other: [] }
 };
 
 let globalProxyUsageEnabled = false;
@@ -71,18 +33,16 @@ let globalProxyPort = null;
 
 // Declares a class that represents a browser on Linux.
 class DesktopBrowser {
-  constructor ({ browser, path, incognito, tor, nightly, appDir }) {
+  constructor ({ browser }) {
     this._defaults = platform === 'win32'
       ? windowsDefaultBrowserSettings[browser]
       : linuxDefaultBrowserSettings[browser];
     this._flags = standardFlags[this._defaults.basedOn];
-    this._profilePath = browserProfilePath(browser, { nightly });
+    this._profilePath = browserProfilePath(browser);
     fs.mkdirSync(this._profilePath, { recursive: true });
     this._usingProxy = globalProxyUsageEnabled;
     this._pids = new Set();
     this._browser = browser;
-    this._incognito = incognito;
-    this._tor = tor;
   }
 
   command () {
@@ -91,12 +51,6 @@ class DesktopBrowser {
     flags.push(this._flags.profile + this._profilePath);
     for (const flag of this._flags.other) {
       flags.push(flag);
-    }
-    if (this._incognito) {
-      flags.push('--' + this._defaults.privacyFlags);
-    }
-    if (this._tor) {
-      flags.push('--' + this._defaults.torFlag);
     }
     if (globalProxyUsageEnabled && this._defaults.basedOn === 'chromium') {
       flags.push(`--proxy-server="http://127.0.0.1:${globalProxyPort}/"`);

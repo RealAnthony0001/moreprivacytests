@@ -74,17 +74,19 @@ const readYAMLFile = (file) => {
 
 const dataUriFromFile = filePath => datauri(path.join(__dirname, filePath)).content;
 
-// Parse keys like "brave-nightly" into { browser: "brave", nightly: true }.
-const parseBrowserKey = (browserKey) => {
-  if (typeof browserKey === 'string' && browserKey.endsWith('-nightly')) {
-    return { browser: browserKey.slice(0, -'-nightly'.length), nightly: true };
+const { macOSdefaultBrowserSettings } = require('./desktop-constants');
+
+const parseBrowserKey = key => {
+  const browser = String(key).replace(/-nightly$/, '');
+  if (!Object.hasOwn(macOSdefaultBrowserSettings, browser)) {
+    throw new Error(`Unknown nightly browser: ${key}`);
   }
-  return { browser: browserKey, nightly: false };
+  return { browser, nightly: true };
 };
 
 // Browser profiles live under the system temp dir
-const browserProfilePath = (browser, { nightly = false } = {}) => {
-  const name = `${browser}${nightly ? '_nightly' : ''}_profile`;
+const browserProfilePath = (browser) => {
+  const name = `${browser}_nightly_profile`;
   return path.join(os.tmpdir(), 'privacytests.org', 'profiles', name);
 };
 

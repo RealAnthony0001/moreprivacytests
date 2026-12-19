@@ -35,21 +35,16 @@ const escapeHtml = str => str.replace(/[&<>'"]/g,
   }[tag]));
 
 // The names used by browser-logos for nightly browsers.
+const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 const nightlyIconNames = {
   brave: 'brave-nightly',
-  chrome: 'chrome-canary',
-  duckduckgo: 'duckduckgo',
-  edge: 'edge-canary',
   firefox: 'firefox-nightly',
-  opera: 'opera-developer',
-  safari: 'safari-technology-preview',
-  tor: 'tor-nightly',
-  vivaldi: 'vivaldi-snapshot'
+  safari: 'safari-technology-preview'
 };
 
 // Returns a data: URI browser logo for the given browser.
-const browserLogoDataUri = _.memoize((browserName, nightly) => {
-  const browserIconName = nightly ? nightlyIconNames[browserName] : browserName;
+const browserLogoDataUri = _.memoize(browserName => {
+  const browserIconName = nightlyIconNames[browserName] ?? browserName;
   let iconUri;
   try {
     iconUri = dataUriFromFile(`node_modules/@browser-logos/${browserIconName}/${browserIconName}_128x128.png`);
@@ -61,7 +56,7 @@ const browserLogoDataUri = _.memoize((browserName, nightly) => {
       return dataUriFromFile('../assets/icons/unknown.svg');
     }
   }
-}, (browserName, nightly) => `${browserName}:${!!nightly}`);
+});
 
 // Deep-copy a JSON structure (by value)
 const deepCopy = (json) => JSON.parse(JSON.stringify(json));
@@ -158,7 +153,7 @@ const resultsToDescription = ({
   browser,
   reportedVersion,
   os, os_version,
-  prefs, incognito, tor, nightly, extension
+  prefs, extension
 }) => {
   const browserFinal = browser;
   const browserVersionLong = reportedVersion;
@@ -167,7 +162,7 @@ const resultsToDescription = ({
   //  let platformVersionFinal = platformVersion || "";
   let finalText = `
   <span>
-    <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(browser, nightly)}" width="32" height="32"><br>
+    <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(browser)}" width="32" height="32"><br>
     ${browserFinal}<br>
     ${browserVersionShort}
   </span>`;
@@ -177,12 +172,6 @@ const resultsToDescription = ({
         finalText += `<br>${key}: ${prefs[key]}`;
       }
     }
-  }
-  if (incognito === true) {
-    finalText += '<br>private';
-  }
-  if (tor === true) {
-    finalText += '<br>Tor';
   }
   if (extension) {
     const { shortName, version, logoDataUri } = extensionDisplayInfoSync(extension);
@@ -382,7 +371,7 @@ const dateString = (dateTime) => {
 };
 
 // Creates the content for a page.
-const content = (results, jsonFilename, title, nightly, incognito, testMyBrowser, extensions) => {
+const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   const { headers, body } = resultsToTable(results.all_tests, tableTitleHTML(title), '(default settings)', results.platform === 'Desktop', testMyBrowser, extensions);
   const issueNumberPath = path.join(__dirname, 'issue-number');
   const issueNumberExists = fs.existsSync(issueNumberPath);
@@ -394,26 +383,6 @@ const content = (results, jsonFilename, title, nightly, incognito, testMyBrowser
       <div class="left-heading">${leftHeaderText}</div>
       <div class="middle-heading">Open-source tests of web browser privacy.</div>
       <div class="right-heading">Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
-    </div>
-    <div class="banner" id="navBanner">
-      <div class="navItem ${!incognito && !nightly && results.platform !== 'Android' && results.platform !== 'iOS' ? 'selectedItem' : ''}">
-        <a href=".">Desktop browsers</a>
-      </div>
-      <div class="navItem ${incognito && !nightly && results.platform !== 'Android' && results.platform !== 'iOS' ? 'selectedItem' : ''}">
-        <a href="private">Desktop private modes</a>
-      </div>
-      <div class="navItem ${results.platform === 'iOS' ? 'selectedItem' : ''}">
-        <a href="ios">iOS browsers</a>
-      </div>
-      <div class="navItem ${results.platform === 'Android' ? 'selectedItem' : ''}">
-        <a href="android">Android browsers</a>
-      </div>
-      <div class="navItem ${nightly && !incognito ? 'selectedItem' : ''}">
-        <a href="nightly">Nightly builds</a>
-      </div>
-      <div class="navItem ${nightly && incognito ? 'selectedItem' : ''}">
-        <a href="nightly-private">Nightly private modes</a>
-      </div>
     </div>
     <div class="banner" id="legend">
       <div id="key">
@@ -437,7 +406,7 @@ const content = (results, jsonFilename, title, nightly, incognito, testMyBrowser
     </p>` + `<script type="module">${tooltipScript}</script>`;
 };
 
-const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, tableTitle, nightly, incognito, testMyBrowser, extensions }) =>
+const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, tableTitle, testMyBrowser, extensions }) =>
   cleanHtml(
     template.htmlPage({
       title,
@@ -448,7 +417,7 @@ const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, 
         path.join(__dirname, '/../assets/css/template.css'),
         path.join(__dirname, '../assets/css/table.css')
       ],
-      content: content(results, basename, tableTitle, nightly, incognito, testMyBrowser, extensions)
+      content: content(results, basename, tableTitle, testMyBrowser, extensions)
     }));
 
 // Reads in a file and parses it to a JSON object.
@@ -581,14 +550,8 @@ const getMergedResults = (dataFiles) => {
   return finalResults;
 };
 
-const createTitle = ({ nightly, incognito, timeStarted, platform, extensions }) => {
-  const year = (new Date(timeStarted)).getFullYear().toString();
-  if (extensions) {
-    return `What are the best privacy Chrome extensions in ${year}?`;
-  }
-  const onPlatformPhrase = platform === 'Desktop' ? '' : `on ${platform} `;
-  return `What are the best ${nightly ? 'alpha ' : ''}${incognito ? 'incognito modes' : 'private browsers'} ${onPlatformPhrase}in ${year}?`;
-};
+const createTitle = ({ timeStarted }) =>
+  `Nightly desktop browser privacy tests · ${new Date(timeStarted).getFullYear()}`;
 
 const renderPage = async ({ dataFiles, aggregate }) => {
   const resultsFilesJSON = (dataFiles && dataFiles.length > 0) ? dataFiles : [latestResultsFile('../results')];
@@ -600,42 +563,23 @@ const renderPage = async ({ dataFiles, aggregate }) => {
   //  fs.copyFile(resultsFile, "../results/" + path.basename(resultsFile), fs.constants.COPYFILE_EXCL);
   console.log(`Reading from raw results files: ${resultsFilesJSON}`);
   const results = getMergedResults(resultsFilesJSON);
-  console.log(results.all_tests.length);
+  for (const test of results.all_tests) {
+    if (results.platform !== 'Desktop' || test.nightly !== true || test.incognito || test.tor ||
+        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser)) {
+      throw new Error('Expected normal-window desktop nightly results');
+    }
+  }
   await preloadExtensionDisplay(results.all_tests);
   const processedResults = aggregate ? aggregateRepeatedTrials(results) : results;
   //  console.log(results.all_tests[0]);
   //  console.log(JSON.stringify(results));
-  const nightly = results.all_tests.every(t => (t.nightly === true));
-  // Tor Browser itself is always "private-browsing-like"; include it on
-  // private-mode pages even though runs are not flagged --incognito/--tor.
-  const incognito = results.all_tests.every(t =>
-    (t.incognito === true || t.tor === true || t.browser === 'tor'));
   const basename = path.basename(resultsFilesJSON[0]);
   const extensions = basename.startsWith('extensions') ||
     results.all_tests.some(t => t.extension);
-  let tableTitle;
-  if (extensions) {
-    tableTitle = 'Chrome extensions';
-  } else if (nightly) {
-    tableTitle = incognito ? 'Nightly private modes' : 'Nightly Builds';
-  } else if (results.platform === 'Android') {
-    tableTitle = 'Android Browsers';
-  } else if (results.platform === 'iOS') {
-    tableTitle = 'iOS Browsers';
-  } else {
-    tableTitle = incognito ? 'Desktop private modes' : 'Desktop Browsers';
-  }
+  const tableTitle = extensions ? 'Nightly browser extensions' : 'Nightly Builds';
   const content = await contentPage({
-    title: createTitle({
-      platform: results.platform,
-      nightly,
-      incognito,
-      extensions,
-      timeStarted: processedResults.timeStarted
-    }),
+    title: createTitle(processedResults),
     tableTitle,
-    nightly,
-    incognito,
     extensions,
     basename,
     results: processedResults,

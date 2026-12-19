@@ -1,2 +1,4 @@
-/usr/local/bin/node test config/desktop.yaml --update
-/usr/local/bin/node test config/nightly.yaml --update
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+exec node desktop-install brave-nightly firefox-nightly safari-nightly

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared preflight checks before desktop or mobile test runs.
+# Shared preflight checks before desktop test runs.
 # Invoked from .github/workflows/preflight.yml (and locally).
 
 set -euo pipefail

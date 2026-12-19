@@ -52,9 +52,7 @@ const titleCase = (str) => str.replace(/(^|\s)\S/g, t => t.toUpperCase());
 
 const readBrowserVersions = (issueNumber) => {
   const platformToDataFile = {
-    desktop: 'index.json',
-    ios: 'ios.json',
-    android: 'android.json'
+    desktop: 'nightly.json'
   };
   const browserVersions = {};
   for (const platform of Object.keys(platformToDataFile)) {
@@ -93,7 +91,7 @@ const diffBrowserVersions = (issueNumber1, issueNumber2) => {
 const diffBrowserLists = (issueNumber1, issueNumber2) => {
   const diffBrowsers = diffBrowserVersions(issueNumber1, issueNumber2);
   const results = {};
-  for (const platform of ['desktop', 'ios', 'android']) {
+  for (const platform of ['desktop']) {
     let lines = '';
     for (const browser of Object.keys(diffBrowsers[platform]).sort()) {
       lines += `* ${titleCase(browser)} ${diffBrowsers[platform][browser]}\n`;
@@ -103,21 +101,15 @@ const diffBrowserLists = (issueNumber1, issueNumber2) => {
   return results;
 };
 
-const latestNews = ({ issueNumber, date, desktop, ios, android }) => {
+const latestNews = ({ issueNumber, date, desktop }) => {
   const formattedDate =
     `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
   let latestNewsString = `## [Issue ${issueNumber}](/archive/issue${issueNumber}): ${formattedDate}\n\n`;
-  if (desktop.length > 0 || android.length > 0 || ios.length > 0) {
+  if (desktop.length > 0) {
     latestNewsString += '### New browser versions\n\n';
   }
   if (desktop.length > 0) {
     latestNewsString += `On Desktop:\n${desktop}\n`;
-  }
-  if (ios.length > 0) {
-    latestNewsString += `On iOS:\n${ios}\n`;
-  }
-  if (android.length > 0) {
-    latestNewsString += `On Android:\n${android}\n`;
   }
   return latestNewsString;
 };
@@ -137,8 +129,8 @@ const updateNewsCopy = ({ issueNumber, date }) => {
     // We already have an entry for this issue; don't add anything.
     return;
   }
-  const { desktop, android, ios } = diffBrowserLists(lastIssueNumber, issueNumber);
-  const newNewsCopy = newsCopy.replace('# News\n', '# News\n' + latestNews({ issueNumber, date, desktop, android, ios }));
+  const { desktop } = diffBrowserLists(lastIssueNumber, issueNumber);
+  const newNewsCopy = newsCopy.replace('# News\n', '# News\n' + latestNews({ issueNumber, date, desktop }));
   fs.writeFileSync(newsCopyFile, newNewsCopy);
 };
 

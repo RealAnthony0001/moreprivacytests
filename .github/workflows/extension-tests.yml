@@ -23,25 +23,25 @@ jobs:
       fail-fast: false
       matrix:
         # Five repetitions (ids 1–5 for render-multiple). Slot 3 is a second
-        # macos-15-intel: macos-26-intel wedges Chrome during extension warm-up.
+        # macos-15-intel: macos-26-intel wedges the browser during extension warm-up.
         repetitions:
           - { id: 1, runner: macos-26 }
           - { id: 2, runner: macos-15 }
           - { id: 3, runner: macos-15-intel }
           - { id: 4, runner: macos-15-intel }
           - { id: 5, runner: macos-26 }
-        # Stock Chrome plus privacy extensions (Web Store ids).
+        # Brave Nightly plus privacy extensions (Web Store ids).
         config:
-          - { slug: chrome, extension: '' }
-          - { slug: chrome-ubol, extension: ddkjiahejlhfcafbddmgiahcphecmpfh }
-          - { slug: chrome-adguard, extension: bgnkhhnnamicmpeenaelnjfhikgbkllg }
-          - { slug: chrome-ghostery, extension: mlomiejdfkolichcflejclcbmpeaniij }
-          - { slug: chrome-ddg, extension: bkdgflcldnnnapblkhphbgpggdiikppg }
-          - { slug: chrome-adblock, extension: gighmmpiobklfepjocnamgkkbiglidom }
-          - { slug: chrome-abp, extension: cfhdojbkjhnklbpkdaibdccddilifddb }
-          - { slug: chrome-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
-          - { slug: chrome-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
-          - { slug: chrome-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
+          - { slug: brave-nightly, extension: '' }
+          - { slug: brave-nightly-ubol, extension: ddkjiahejlhfcafbddmgiahcphecmpfh }
+          - { slug: brave-nightly-adguard, extension: bgnkhhnnamicmpeenaelnjfhikgbkllg }
+          - { slug: brave-nightly-ghostery, extension: mlomiejdfkolichcflejclcbmpeaniij }
+          - { slug: brave-nightly-ddg, extension: bkdgflcldnnnapblkhphbgpggdiikppg }
+          - { slug: brave-nightly-adblock, extension: gighmmpiobklfepjocnamgkkbiglidom }
+          - { slug: brave-nightly-abp, extension: cfhdojbkjhnklbpkdaibdccddilifddb }
+          - { slug: brave-nightly-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
+          - { slug: brave-nightly-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
+          - { slug: brave-nightly-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
     runs-on: ${{ matrix.repetitions.runner }}
     defaults:
       run:
@@ -52,8 +52,8 @@ jobs:
 
       - uses: ./.github/actions/macos-test-setup
 
-      - name: Install Chrome
-        run: node desktop-install chrome
+      - name: Install Brave Nightly
+        run: node desktop-install brave-nightly
 
       - name: Start DNS monitor
         run: sudo node monitor-dns.js &
@@ -66,7 +66,7 @@ jobs:
           if [ -n "${{ matrix.config.extension }}" ]; then
             EXTENSION_FLAG="--extension=${{ matrix.config.extension }}"
           fi
-          node test --browser=chrome ${EXTENSION_FLAG} \
+          node test --browser=brave-nightly ${EXTENSION_FLAG} \
             --runner=${{ matrix.repetitions.runner }} \
             --out=../${RESULT_FILE}.json
         timeout-minutes: 30
