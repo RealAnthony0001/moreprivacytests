@@ -46,6 +46,11 @@ table.comparison-table .subtitle {
 table.comparison-table tr th.table-header:not(:first-child) {
   white-space: nowrap;
 }
+.browser-version {
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 5px;
+}
 table.comparison-table tr:first-child th:first-child {
   z-index: 2;
 }

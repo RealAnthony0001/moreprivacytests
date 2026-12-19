@@ -99,9 +99,6 @@ const htmlTable = ({ headers, body, className }) => {
   return elements.join('');
 };
 
-const dropMicroVersion = (version) =>
-  version ? version.split('.').slice(0, 2).join('.') : version;
-
 // An inline script that shows a tooltip if the user clicks on any table element
 const tooltipScript = `
   const table = document.querySelector(".comparison-table");
@@ -158,15 +155,11 @@ const resultsToDescription = ({
   const label = macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
   const preview = browser === 'safari' && channel === 'dev';
   const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
-  const browserVersionLong = reportedVersion;
-  const browserVersionShort = dropMicroVersion(browserVersionLong) || '???';
-  // const platformFinal = os;
-  //  let platformVersionFinal = platformVersion || "";
   let finalText = `
   <span>
     <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
     ${browserFinal}<br>${preview ? 'Technology Preview' : label || ''}<br>
-    ${browserVersionShort}
+    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>
   </span>`;
   if (prefs) {
     for (const key of Object.keys(prefs).sort()) {
