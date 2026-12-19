@@ -1,0 +1,62 @@
+name: Republish saved desktop results
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Desktop tests run containing the rendered-pages artifact
+        required: true
+        type: string
+
+concurrency:
+  group: desktop-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: rendered-pages
+          path: report
+      - name: Rebuild HTML from saved data
+        working-directory: scripts
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: true
+          PAGES_REPORT: '1'
+        run: |
+          npm ci
+          mkdir ../site
+          cp ../report/desktop.json ../site/
+          node render.js ../site/desktop.json
+          mv ../site/desktop.html ../site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
