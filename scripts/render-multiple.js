@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('node:path');
 const minimist = require('minimist');
 const { groupBy, maxBy } = require('lodash');
-const { render } = require('./render');
+const { render, readNightlyResults } = require('./render');
 
 const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 const PAGE_NAMES = ['nightly'];
@@ -40,7 +40,7 @@ const bucketFiles = (jsonFiles) => {
 };
 
 const mergeResultsFiles = (files) => {
-  const items = files.map(filePath => JSON.parse(fs.readFileSync(filePath, 'utf8')));
+  const items = files.map(readNightlyResults);
   const merged = items[0];
   for (const item of items.slice(1)) {
     merged.all_tests = merged.all_tests.concat(item.all_tests);
@@ -53,7 +53,7 @@ const mergeResultsFiles = (files) => {
 // 26.6.2), and we still want all of them for cross-SKU / platformVersion checks.
 const removeMinorityVersions = (files) => {
   const parsed = files.map(filePath => {
-    const test = JSON.parse(fs.readFileSync(filePath, 'utf8')).all_tests[0];
+    const test = readNightlyResults(filePath).all_tests[0];
     return {
       filePath,
       browser: test.browser,

@@ -421,8 +421,15 @@ const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, 
     }));
 
 // Reads in a file and parses it to a JSON object.
-const readJSONFile = (file) =>
-  JSON.parse(fs.readFileSync(file));
+const readNightlyResults = file => {
+  const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (results.platform !== 'Desktop' || !results.all_tests?.length ||
+      results.all_tests.some(test => test.nightly !== true || test.incognito || test.tor ||
+        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser))) {
+    throw new Error(`Expected normal-window desktop nightly results in ${file}`);
+  }
+  return results;
+};
 
 // Returns the path to the latest results file in
 // the given directory.
@@ -542,7 +549,7 @@ const aggregateRepeatedTrials = (results) => {
 };
 
 const getMergedResults = (dataFiles) => {
-  const resultItems = dataFiles.map(readJSONFile);
+  const resultItems = dataFiles.map(readNightlyResults);
   const finalResults = resultItems[0];
   for (const resultItem of resultItems.slice(1)) {
     finalResults.all_tests = finalResults.all_tests.concat(resultItem.all_tests);
@@ -563,12 +570,6 @@ const renderPage = async ({ dataFiles, aggregate }) => {
   //  fs.copyFile(resultsFile, "../results/" + path.basename(resultsFile), fs.constants.COPYFILE_EXCL);
   console.log(`Reading from raw results files: ${resultsFilesJSON}`);
   const results = getMergedResults(resultsFilesJSON);
-  for (const test of results.all_tests) {
-    if (results.platform !== 'Desktop' || test.nightly !== true || test.incognito || test.tor ||
-        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser)) {
-      throw new Error('Expected normal-window desktop nightly results');
-    }
-  }
   await preloadExtensionDisplay(results.all_tests);
   const processedResults = aggregate ? aggregateRepeatedTrials(results) : results;
   //  console.log(results.all_tests[0]);
@@ -627,4 +628,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { render, contentPage };
+module.exports = { render, contentPage, readNightlyResults };
