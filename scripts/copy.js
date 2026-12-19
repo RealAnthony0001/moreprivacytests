@@ -33,10 +33,10 @@ const generateHtmlFile = async (filename) => {
   return [newFilename, previewFilename];
 };
 
-// Read all the Markdown files in the "copy" directory and
+// Read the public pages for this suite and
 // generate an html file for each of them in the website directory.
 const generateCopyPages = async () => {
-  const filenames = fs.readdirSync('../assets/copy').filter(x => x.endsWith('.md') && !x.startsWith('.'));
+  const filenames = ['about.md', 'faq.md', 'news.md'];
   const generated = [];
   for (const filename of filenames) {
     generated.push(...await generateHtmlFile(filename));

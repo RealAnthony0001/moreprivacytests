@@ -8,7 +8,7 @@ const { getWebsiteDir } = require('./website-dir.js');
 const minimist = require('minimist');
 
 // Constants
-const allowedSuffixes = ['.html', '.json', '.png'];
+const reportFiles = ['nightly.html', 'nightly.json', 'nightly-preview.png'];
 
 // Ensure a directory exists.
 const createDir = (path) => {
@@ -33,12 +33,12 @@ const gitAdd = (dir, filename) => {
   console.log(command);
 };
 
-// Copy files with given suffixes from src dir to dest dir
+// Copy only the nightly report from src dir to dest dir
 // and `git add` them.
-const copyDirFilesAndGitAdd = (src, dest, suffixes) => {
+const copyDirFilesAndGitAdd = (src, dest, filenames) => {
   const files = fs.readdirSync(src);
   for (const file of files) {
-    if (suffixes.some(suffix => file.endsWith(suffix))) {
+    if (filenames.includes(file)) {
       copyFile(src, dest, file);
       gitAdd(dest, file);
     }
@@ -104,11 +104,9 @@ const diffBrowserLists = (issueNumber1, issueNumber2) => {
 const latestNews = ({ issueNumber, date, desktop }) => {
   const formattedDate =
     `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
-  let latestNewsString = `## [Issue ${issueNumber}](/archive/issue${issueNumber}): ${formattedDate}\n\n`;
+  let latestNewsString = `## [Issue ${issueNumber}](/archive/issue${issueNumber}/nightly): ${formattedDate}\n\n`;
   if (desktop.length > 0) {
     latestNewsString += '### New browser versions\n\n';
-  }
-  if (desktop.length > 0) {
     latestNewsString += `On Desktop:\n${desktop}\n`;
   }
   return latestNewsString;
@@ -129,7 +127,7 @@ const updateNewsCopy = ({ issueNumber, date }) => {
     // We already have an entry for this issue; don't add anything.
     return;
   }
-  const { desktop } = diffBrowserLists(lastIssueNumber, issueNumber);
+  const { desktop } = lastIssueNumber ? diffBrowserLists(lastIssueNumber, issueNumber) : { desktop: '' };
   const newNewsCopy = newsCopy.replace('# News\n', '# News\n' + latestNews({ issueNumber, date, desktop }));
   fs.writeFileSync(newsCopyFile, newNewsCopy);
 };
@@ -147,8 +145,8 @@ const main = async () => {
   const archivePath = path.join(indexPath, 'archive', `issue${issueNumber}`);
   createDir(archivePath);
   const resultsPath = `../results/${date}`;
-  copyDirFilesAndGitAdd(resultsPath, archivePath, allowedSuffixes);
-  copyDirFilesAndGitAdd(resultsPath, indexPath, allowedSuffixes);
+  copyDirFilesAndGitAdd(resultsPath, archivePath, reportFiles);
+  copyDirFilesAndGitAdd(resultsPath, indexPath, reportFiles);
   updateNewsCopy({ issueNumber, date });
   const copyFiles = await generateCopyPages();
   for (const file of copyFiles) {
