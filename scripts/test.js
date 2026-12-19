@@ -859,7 +859,21 @@ const main = async () => {
   let config;
   try {
     const commandLineData = minimist(process.argv.slice(2));
-    config = readConfig(commandLineData);
+    const requested = readConfig(commandLineData);
+    if (requested.kill) {
+      killAll();
+      return;
+    }
+    if (requested.versions || requested.version) {
+      await showVersions(requested);
+      return;
+    }
+    const browserSpec = configToBrowserSpec(requested);
+    if (os.platform() === 'darwin') {
+      const browser = createBrowserObject(browserSpec);
+      fs.accessSync(browser._appPath, fs.constants.R_OK);
+    }
+    config = requested;
     await DesktopBrowser.setGlobalProxyUsageEnabled(false);
     const preferredNetworkService = systemNetworkSettings.getPreferredNetworkService();
     originalDnsIps = systemNetworkSettings.getDNS(preferredNetworkService);
@@ -871,15 +885,6 @@ const main = async () => {
       throw new Error('Active VPN detected.');
     }
     log({ config });
-    if (config.kill) {
-      killAll();
-      process.exit();
-    }
-    if (config.versions || config.version) {
-      await showVersions(config);
-      return;
-    }
-    const browserSpec = configToBrowserSpec(config);
     log('Browser to run:', browserSpec);
     const testResults = await runTests(browserSpec, config);
     const dataFile = writeDataSync({
@@ -891,8 +896,12 @@ const main = async () => {
     await cleanupAndShutdown(0);
   } catch (e) {
     log(e);
+    if (!config) {
+      process.exitCode = 1;
+      return;
+    }
     try {
-      if (config) await DesktopBrowser.captureScreenshot(failureScreenshotPath);
+      await DesktopBrowser.captureScreenshot(failureScreenshotPath);
     } catch (screenshotError) {
       log('failure screenshot failed', screenshotError);
     }

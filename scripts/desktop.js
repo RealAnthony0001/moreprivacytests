@@ -105,18 +105,15 @@ class DesktopBrowser {
       const flags = `${profileCommand}"${this._profilePath}"`;
       this._command = `"${this._path}" ${flags}`.trim();
     }
-    this._processName = this._defaults.binaryName ?? path.basename(this._path);
+    this._processName = this._defaults.name + '[.]app/Contents/';
   }
 
   // Returns matching process lines (empty if none). Logs pgrep output.
-  // Quote the name: unquoted `pgrep -l Google Chrome` treats each word as its
-  // own pattern, so GoogleUpdater / BraveUpdater / EdgeUpdater look "alive"
-  // after the browser itself is gone. Also ignore *Updater helpers — pkill
-  // with the browser name does not (and should not) terminate them.
+  // Match the bundle because different channels can share executable names.
   async _logRunningProcesses (when) {
     const name = this._processName;
     try {
-      const { stdout } = await execAsync(`pgrep -l ${JSON.stringify(name)}`);
+      const { stdout } = await execAsync(`pgrep -fl ${JSON.stringify(name)}`);
       const processes = stdout.trim().split('\n').filter(line => {
         if (!line) {
           return false;
@@ -325,7 +322,7 @@ class DesktopBrowser {
   }
 
   static killAll (browserNames) {
-    const appNames = browserNames.map(name => macOSdefaultBrowserSettings[name].name);
+    const appNames = browserNames.map(name => macOSdefaultBrowserSettings[name].name + '[.]app/Contents/');
     console.log(appNames);
     killProcessesWithPattern(appNames.join('|'));
   }
