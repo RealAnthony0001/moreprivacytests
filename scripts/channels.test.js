@@ -146,3 +146,17 @@ for (const [name, probe] of [
     assert.deepEqual(calls, [true, 'kill', 'reset', true, 'kill']);
   });
 }
+
+test('Safari shutdown tracks only the main browser executable', t => {
+  const appDir = temporaryDirectory(t);
+  for (const name of ['Safari', 'Safari Technology Preview']) {
+    const bundle = path.join(appDir, name + '.app');
+    addApp(appDir, name);
+    const pattern = new RegExp(new DesktopBrowser({ browser: 'safari', appDir })._processName);
+    const contents = bundle + '/Contents';
+    assert.match(contents + '/MacOS/' + name, pattern);
+    assert.match(contents + '/MacOS/' + name + ' -ApplePersistenceIgnoreState YES', pattern);
+    assert.doesNotMatch(contents + '/MacOS/SafariSyncService', pattern);
+    assert.doesNotMatch(contents + '/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension', pattern);
+  }
+});

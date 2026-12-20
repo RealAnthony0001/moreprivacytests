@@ -118,7 +118,10 @@ class DesktopBrowser {
       const flags = `${profileCommand}"${this._profilePath}"`;
       this._command = `"${this._path}" ${flags}`.trim();
     }
-    this._processName = this._appPath.replaceAll('.', '[.]') + '/Contents/';
+    // macOS can restart SafariSyncService and CacheDeleteExtension after Safari quits.
+    this._processName = browser === 'safari'
+      ? '^' + this._path.replaceAll('.', '[.]') + '( |$)'
+      : this._appPath.replaceAll('.', '[.]') + '/Contents/';
   }
 
   // Returns matching process lines (empty if none). Logs pgrep output.
