@@ -81,6 +81,9 @@ jobs:
           if-no-files-found: warn
 
   render-results:
+    permissions:
+      contents: read
+      actions: read
     needs: [desktop-tests, checks, preflight]
     if: ${{ !cancelled() && needs.desktop-tests.result != 'cancelled' && needs.checks.result == 'success' && needs.preflight.result == 'success' }}
     uses: ./.github/workflows/render-results.yml

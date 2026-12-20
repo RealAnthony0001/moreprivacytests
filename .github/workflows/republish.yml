@@ -33,6 +33,13 @@ jobs:
           run-id: ${{ inputs.run_id }}
           name: rendered-pages
           path: report
+      - name: Find previous desktop report
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.run_id }}
+        run: sh scripts/previous-report.sh "$SOURCE_RUN"
+
       - name: Rebuild HTML from saved data
         working-directory: scripts
         env:

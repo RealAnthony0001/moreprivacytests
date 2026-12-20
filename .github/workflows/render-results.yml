@@ -46,6 +46,14 @@ jobs:
           path: artifacts
           pattern: '*-results'
 
+      - name: Find previous desktop report
+        if: inputs.artifact-name == 'rendered-pages'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.run_id }}
+        run: sh previous-report.sh "$SOURCE_RUN"
+
       - name: Render summary pages
         env:
           PAGES_REPORT: ${{ inputs.artifact-name == 'rendered-pages' && '1' || '' }}

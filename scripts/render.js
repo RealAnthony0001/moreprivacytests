@@ -327,20 +327,24 @@ const resultsSection = ({ bestResults, counts, category, tooltipFunction }) => {
   return section;
 };
 
-const resultCounts = ({ passed, failed }) => `
+const change = (current, previous) => {
+  if (previous === undefined) return '';
+  const delta = current - previous;
+  return `<span class="count-change">(${delta > 0 ? '+' : ''}${delta})</span>`;
+};
+
+const resultCounts = ({ passed, failed }, previous) => `
   <span class="result-counts">
-    <span title="Passed"><img class="good" alt="Passed" src=""> ${passed}</span>
-    <span title="Failed"><img class="bad" alt="Failed" src=""> ${failed}</span>
-    <span title="Total scored (passed + failed)"><span aria-hidden="true">Σ</span><span class="count-label">Total scored</span> ${passed + failed}</span>
+    <span title="Passed"><img class="good" alt="Passed" src=""> ${passed}${change(passed, previous?.passed)}</span>
+    <span title="Failed"><img class="bad" alt="Failed" src=""> ${failed}${change(failed, previous?.failed)}</span>
+    <span title="Total scored (passed + failed)"><span aria-hidden="true">Σ</span><span class="count-label">Total scored</span> ${passed + failed}${change(passed + failed, previous && previous.passed + previous.failed)}</span>
   </span>`;
 
-const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, extensions) => {
-  console.log(results);
+const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, extensions, previousCounts) => {
   const bestResults = results
     .filter(m => m.testResults)
     //  .filter(m => m["testResults"]["supercookies"])
     .sort((m1, m2) => m1.browser ? m1.browser.localeCompare(m2.browser) : -1);
-  console.log(bestResults[0]);
   const counts = bestResults.map(() => ({ passed: 0, failed: 0 }));
   const headers = bestResults.map(resultsToDescription);
   headers.unshift(`<h1 class="title">${title}</h1><span class="subtitle">${subtitle}</span>`);
@@ -369,10 +373,14 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
       body = body.concat(sectionRows);
     }
   }
+  const byBrowser = new Map();
   counts.forEach((count, index) => {
-    headers[index + 1] += resultCounts(count);
+    const { browser, channel } = bestResults[index];
+    const key = `${browser}/${channel}`;
+    headers[index + 1] += resultCounts(count, previousCounts?.get(key));
+    byBrowser.set(key, count);
   });
-  return { headers, body };
+  return { headers, body, byBrowser };
 };
 
 // Create the title HTML for a results table.
@@ -387,7 +395,17 @@ const dateString = (dateTime) => {
 
 // Creates the content for a page.
 const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
-  const { headers, body } = resultsToTable(results.all_tests, tableTitleHTML(title), '(default settings)', results.platform === 'Desktop', testMyBrowser, extensions);
+  const table = (data, baseline) => resultsToTable(data.all_tests, tableTitleHTML(title),
+    '(default settings)', data.platform === 'Desktop', testMyBrowser, extensions, baseline);
+  let previousCounts;
+  if (process.env.PAGES_REPORT && process.env.PREVIOUS_REPORT && !extensions) {
+    const previous = readDesktopResults(process.env.PREVIOUS_REPORT);
+    previousCounts = table(aggregateRepeatedTrials(previous)).byBrowser;
+  }
+  const { headers, body } = table(results, previousCounts);
+  const comparison = previousCounts
+    ? `<div class="comparison-note">Changes in parentheses are relative to the <a href="https://github.com/RealAnthony0001/moreprivacytests/actions/runs/${escapeHtml(process.env.PREVIOUS_RUN)}">previous run</a> on the same browser channel. Totals can change with test coverage.</div>`
+    : '';
   const issueNumberPath = path.join(__dirname, 'issue-number');
   const issueNumberExists = fs.existsSync(issueNumberPath);
   const issueNumber = issueNumberExists ? fs.readFileSync(issueNumberPath).toString().trim() : undefined;
@@ -413,6 +431,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
         <div><img class="marker bad" alt="Failed" src=""> = Failed privacy test</div>
         <div><img class="marker na" alt="Unsupported" src=""> = No such feature</div>
       </div>
+      ${comparison}
       <div class="banner" id="instructions">
         <div><span class="click-anywhere">(Click anywhere for more info.)</span></div>
       </div>

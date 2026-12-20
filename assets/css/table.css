@@ -63,9 +63,20 @@ table.comparison-table tr th.table-header:not(:first-child) {
   font-variant-numeric: tabular-nums;
 }
 .result-counts > span {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 3px;
+  column-gap: 3px;
+}
+.count-change {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--date);
+}
+.comparison-note {
+  text-align: center;
+  margin-top: 6px;
 }
 .result-counts img {
   width: 11px;
