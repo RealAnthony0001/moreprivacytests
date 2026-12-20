@@ -196,11 +196,13 @@ const allHaveValue = (x, value) => {
 // Generates a table cell which indicates whether
 // a test passed, and includes the tooltip with
 // more information.
-const testBody = ({ passed, testFailed, tooltip, unsupported }) => {
+const testBody = ({ passed, testFailed, tooltip, unsupported }, counts) => {
   const allUnsupported = allHaveValue(unsupported, true);
   const allTestFailed = allHaveValue(testFailed, true);
   const anyDidntPass = Array.isArray(passed) ? passed.some(x => x === false) : (passed === false);
   const markerClass = allUnsupported ? 'na' : (allTestFailed ? 'test-failed' : (anyDidntPass ? 'bad' : 'good'));
+  if (markerClass === 'good') counts.passed++;
+  if (markerClass === 'bad') counts.failed++;
   const altText = allUnsupported ? 'Unsupported' : (allTestFailed ? 'Test failed' : (anyDidntPass ? 'Failed' : 'Passed'));
   return `<td class='tooltipParent'><img alt='${altText}' src='' class='dataPoint ${markerClass}'
 >
@@ -277,7 +279,7 @@ test failed: ${joinIfArray(testFailed)}
 `.trim();
 };
 
-const resultsSection = ({ bestResults, category, tooltipFunction }) => {
+const resultsSection = ({ bestResults, counts, category, tooltipFunction }) => {
   //  console.log(results);
   const section = [];
   const bestResultsForCategory = bestResults[0].testResults[category];
@@ -298,7 +300,7 @@ const resultsSection = ({ bestResults, category, tooltipFunction }) => {
                 <div>${rowName}</div>
                 <pre class="tooltipText">${escapeHtml(description)}</pre>
               </td>`);
-    for (const resultMap of resultMaps) {
+    for (const [index, resultMap] of resultMaps.entries()) {
       try {
         // Optional probes (e.g. Screen width/height) may be absent on some
         // runners/SKUs even after aggregation across trials.
@@ -308,12 +310,12 @@ const resultsSection = ({ bestResults, category, tooltipFunction }) => {
             testFailed: false,
             tooltip: 'No data for this browser.',
             unsupported: true
-          }));
+          }, counts[index]));
           continue;
         }
         const tooltip = tooltipFunction(resultMap[rowName]);
         const { passed, testFailed, unsupported } = resultMap[rowName];
-        row.push(testBody({ passed, testFailed, tooltip, unsupported }));
+        row.push(testBody({ passed, testFailed, tooltip, unsupported }, counts[index]));
       } catch (e) {
         console.log('----', rowName, resultMap[rowName]);
         console.log(e, category, rowName, resultMap, resultMap[rowName]);
@@ -325,6 +327,13 @@ const resultsSection = ({ bestResults, category, tooltipFunction }) => {
   return section;
 };
 
+const resultCounts = ({ passed, failed }) => `
+  <span class="result-counts">
+    <span title="Passed"><img class="good" alt="Passed" src=""> ${passed}</span>
+    <span title="Failed"><img class="bad" alt="Failed" src=""> ${failed}</span>
+    <span title="Total scored (passed + failed)"><span aria-hidden="true">Σ</span><span class="count-label">Total scored</span> ${passed + failed}</span>
+  </span>`;
+
 const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, extensions) => {
   console.log(results);
   const bestResults = results
@@ -332,6 +341,7 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
     //  .filter(m => m["testResults"]["supercookies"])
     .sort((m1, m2) => m1.browser ? m1.browser.localeCompare(m2.browser) : -1);
   console.log(bestResults[0]);
+  const counts = bestResults.map(() => ({ passed: 0, failed: 0 }));
   const headers = bestResults.map(resultsToDescription);
   headers.unshift(`<h1 class="title">${title}</h1><span class="subtitle">${subtitle}</span>`);
   let body = [];
@@ -344,6 +354,7 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
         !(testMyBrowser && ['session_1p', 'session_3p', 'dns', 'tracker_cookies'].includes(category))) {
       const sectionRows = resultsSection({
         bestResults,
+        counts,
         category,
         tooltipFunction: tooltipFunctions[tooltipType]
       });
@@ -358,6 +369,9 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
       body = body.concat(sectionRows);
     }
   }
+  counts.forEach((count, index) => {
+    headers[index + 1] += resultCounts(count);
+  });
   return { headers, body };
 };
 

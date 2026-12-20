@@ -53,6 +53,30 @@ table.comparison-table tr th.table-header:not(:first-child) {
   font-variant-numeric: tabular-nums;
   padding-inline: 5px;
 }
+.result-counts {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding-inline: 5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.result-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.result-counts img {
+  width: 11px;
+}
+.count-label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 table.comparison-table tr:first-child th:first-child {
   z-index: 2;
 }
