@@ -637,22 +637,23 @@ const runTests = async (
         runDeviceFingerprintTests(browserSession),
         240000);
     }
+    const fingerprintOptions = {
+      runPageTest,
+      resetSession: async () => {
+        closeWebSocket(browserSession.websocket);
+        browserSession.websocket = await createWebsocket();
+      }
+    };
     if (categories.includes('screenFingerprint')) {
       testResultsScreenFingerprint = await deadlinePromise(
         `${browserSpec.browser} screenFingerprint`,
-        runScreenFingerprintTests(browserSession, {
-          runPageTest,
-          resetSession: async () => {
-            closeWebSocket(browserSession.websocket);
-            browserSession.websocket = await createWebsocket();
-          }
-        }),
+        runScreenFingerprintTests(browserSession, fingerprintOptions),
         240000);
     }
     if (categories.includes('settingsFingerprint')) {
       testResultsSettingsFingerprint = await deadlinePromise(
         `${browserSpec.browser} settingsFingerprint`,
-        runSettingsFingerprintTests(browserSession, { runPageTest }),
+        runSettingsFingerprintTests(browserSession, fingerprintOptions),
         450000);
     }
 

@@ -201,8 +201,47 @@ const applyConfig = (applied) => {
 
 // Apply each OS settings config, launch a fresh browser, run the three-domain
 // settings fingerprint page, then restore prior OS settings.
+const probeSettings = async (browserSession, config, runPageTest, resetSession) => {
+  const probe = async () => {
+    await browserSession.browser.launch(true);
+    const relaunchBetweenDomains =
+      !!browserSession.browser._defaults?.relaunchBetweenFingerprintingDomains;
+    try {
+      const perDomain = [];
+      for (let i = 0; i < settingsRoots.length; i++) {
+        const root = settingsRoots[i];
+        const url = `${root}/settingsFingerprinting.html`;
+        log('settings fingerprint domain', {
+          setting: settingLabel(config),
+          url
+        });
+        perDomain.push(await runPageTest(browserSession, url, 30000));
+        const lastDomain = i === settingsRoots.length - 1;
+        // Same as device/screen FP: some browsers (LibreWolf) leave extra
+        // windows after open -a that skew window-tied probes on later domains.
+        if (!lastDomain && relaunchBetweenDomains) {
+          await browserSession.browser.kill(true);
+          await browserSession.browser.launch(false);
+        }
+      }
+      return mergeDomainResults(perDomain);
+    } finally {
+      await browserSession.browser.kill();
+    }
+  };
+  try {
+    return await probe();
+  } catch (error) {
+    if (error.code !== 'EVENT_TIMEOUT') throw error;
+    log('settings fingerprinting: retrying after timeout', config.id, error.message);
+    // Discard partial results and isolate late replies from the retry.
+    await resetSession();
+    return await probe();
+  }
+};
+
 // `runPageTest` is injected from test.js (websocket/session helper).
-const runSettingsFingerprintTests = async (browserSession, { runPageTest }) => {
+const runSettingsFingerprintTests = async (browserSession, { runPageTest, resetSession }) => {
   if (!originalSettings) {
     saveOriginalSettings();
   }
@@ -213,34 +252,8 @@ const runSettingsFingerprintTests = async (browserSession, { runPageTest }) => {
       applyConfig(config);
       // Give the OS / browsers a moment to notice the new settings.
       await sleepMs(2000);
-      await browserSession.browser.launch(true);
-      const relaunchBetweenDomains =
-        !!browserSession.browser._defaults?.relaunchBetweenFingerprintingDomains;
-      try {
-        const perDomain = [];
-        for (let i = 0; i < settingsRoots.length; i++) {
-          const root = settingsRoots[i];
-          const url = `${root}/settingsFingerprinting.html`;
-          log('settings fingerprint domain', {
-            setting: settingLabel(config),
-            url
-          });
-          perDomain.push(await runPageTest(browserSession, url));
-          const lastDomain = i === settingsRoots.length - 1;
-          // Same as device/screen FP: some browsers (LibreWolf) leave extra
-          // windows after open -a that skew window-tied probes on later domains.
-          if (!lastDomain && relaunchBetweenDomains) {
-            await browserSession.browser.kill(true);
-            await browserSession.browser.launch(false);
-          }
-        }
-        perSetting.push({
-          config,
-          results: mergeDomainResults(perDomain)
-        });
-      } finally {
-        await browserSession.browser.kill();
-      }
+      const results = await probeSettings(browserSession, config, runPageTest, resetSession);
+      perSetting.push({ config, results });
     }
     return { settings_fingerprinting: mergeSettingsFingerprintResults(perSetting) };
   } finally {
@@ -249,6 +262,7 @@ const runSettingsFingerprintTests = async (browserSession, { runPageTest }) => {
 };
 
 module.exports = {
+  probeSettings,
   runSettingsFingerprintTests,
   saveOriginalSettings,
   restoreOriginalSettings
