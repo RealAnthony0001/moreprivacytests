@@ -8,7 +8,7 @@ const { groupBy, maxBy } = require('lodash');
 const { render, readDesktopResults } = require('./render');
 
 const { macOSdefaultBrowserSettings } = require('./desktop-constants');
-const { completeReport, previousReports } = require('./complete-report');
+const { completeReport, previousReports, dateReport } = require('./complete-report');
 const PAGE_NAMES = ['desktop'];
 
 const walkJsonFiles = (dir) => {
@@ -87,7 +87,7 @@ const renderPageFromFiles = async ({ name, files, outDir, aggregate }) => {
   console.log(`Rendering ${name} from ${files.length} file(s)`);
   const outJson = path.join(outDir, `${name}.json`);
   const current = files.length ? mergeResultsFiles(files) : { platform: 'Desktop', all_tests: [] };
-  const report = publishing ? completeReport(current, previousReports(process.env.GITHUB_RUN_ID)) : current;
+  const report = publishing ? dateReport(completeReport(current, previousReports(process.env.GITHUB_RUN_ID))) : current;
   if (publishing) report.timeStarted = new Date().toISOString();
   fs.writeFileSync(outJson, JSON.stringify(report));
   await render({ dataFiles: [outJson], aggregate });

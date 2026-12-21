@@ -4,6 +4,43 @@ const { execFileSync } = require('node:child_process');
 const { macOSdefaultBrowserSettings } = require('./desktop-constants');
 const { readDesktopResults } = require('./render');
 
+const { buildDate } = require('./build-date');
+
+const releasePath = (browser, version) => {
+  if (!/^[0-9][a-zA-Z0-9.-]*$/.test(version)) return;
+  if (browser === 'ardia') return `ardia-browser/ardia/releases/tags/v${version}`;
+  if (browser === 'brave') return `brave/brave-browser/releases/tags/v${version.replace(/^\d+\.(?=1\.\d+\.\d+$)/, '')}`;
+  if (browser === 'helium') return `imputnet/helium-macos/releases/tags/${version}`;
+  if (browser === 'ladybird') return `LadybirdBrowser/ladybird/releases/tags/${version}`;
+};
+
+const lookupRelease = endpoint => execFileSync('gh', [
+  'api', 'repos/' + endpoint, '--jq', '.published_at'
+], { encoding: 'utf8' }).trim();
+
+const dateReport = (report, lookup = lookupRelease) => {
+  const dates = new Map();
+  for (const row of report.all_tests) {
+    const endpoint = releasePath(row.browser, row.reportedVersion);
+    if (!endpoint || row.buildDate?.source === 'publisher') continue;
+    if (!dates.has(endpoint)) {
+      dates.set(endpoint, undefined);
+      try {
+        dates.set(endpoint, buildDate(lookup(endpoint), ''));
+      } catch (error) {
+        console.warn('Cannot verify release date:', error.message);
+      }
+    }
+    if (dates.get(endpoint)) row.buildDate = dates.get(endpoint);
+  }
+  for (const row of report.all_tests) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.buildDate?.date)) {
+      throw new Error(`Missing release date for ${row.browser} ${row.reportedVersion}. Keeping the existing site.`);
+    }
+  }
+  return report;
+};
+
 const completeReport = (current, history) => {
   const missing = new Set(Object.keys(macOSdefaultBrowserSettings));
   const rows = current.all_tests.filter(row => !row.extension && row.reportedVersion &&
@@ -48,7 +85,7 @@ function * previousReports (source) {
 
 if (require.main === module) {
   const [file, source] = process.argv.slice(2);
-  fs.writeFileSync(file, JSON.stringify(completeReport(readDesktopResults(file), previousReports(source))));
+  fs.writeFileSync(file, JSON.stringify(dateReport(completeReport(readDesktopResults(file), previousReports(source)))));
 }
 
-module.exports = { completeReport, previousReports };
+module.exports = { completeReport, previousReports, dateReport };

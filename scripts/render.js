@@ -164,7 +164,7 @@ const resultsToDescription = ({
   const date = /^\d{4}-\d{2}-\d{2}$/.test(buildDate?.date) ? buildDate.date : null;
   const labelDate = buildDate?.source === 'publisher' ? 'Release date' : 'Estimated release date from installer Last-Modified';
   const dateLine = date
-    ? `<br><time class="build-date" datetime="${date}" title="${labelDate} (UTC)">${buildDate.source === 'publisher' ? '' : '≈ '}${date}</time>`
+    ? `<br><small>Released</small> <time class="build-date" datetime="${date}" title="${labelDate} (UTC)">${buildDate.source === 'publisher' ? '' : '≈ '}${date}</time>`
     : '';
   const tested = process.env.PAGES_REPORT && showTestDate && /^\d{4}-\d{2}-\d{2}T/.test(timeStarted)
     ? `<br><small>Tested ${timeStarted.slice(0, 10)}</small>`

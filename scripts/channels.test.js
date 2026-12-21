@@ -196,7 +196,7 @@ test('build dates prefer publication over final installer modification and prese
   const trial = { browser: 'firefox', channel: 'nightly', reportedVersion: '123', testResults: {} };
   assert.doesNotMatch(resultsToDescription(trial), /build-date/);
   const estimate = { ...trial, buildDate: buildDate(null, headers) };
-  assert.match(resultsToDescription(estimate), /123<\/span><br><time [^>]+>≈ 2026-12-02/);
+  assert.match(resultsToDescription(estimate), /123<\/span><br><small>Released<\/small> <time [^>]+>≈ 2026-12-02/);
   const exact = { ...trial, buildDate: buildDate('2026-12-03T02:00:00Z', headers) };
   const merged = aggregateRepeatedTrials({ all_tests: [trial, estimate, exact] });
   assert.equal(merged.all_tests.length, 1);
@@ -247,4 +247,17 @@ test('publishing fills only missing browsers from their newest usable report', (
   assert.throws(() => completeReport(current, [recent]), /ladybird/);
   assert.deepEqual(completeReport(report(), [result]).all_tests.map(row => row.browser).sort(),
     result.all_tests.map(row => row.browser).sort());
+});
+
+test('saved builds use version-specific publication dates and never substitute the test date', () => {
+  const { dateReport } = require('./complete-report');
+  const trial = { browser: 'ardia', reportedVersion: '0.2.53-nightly.2', timeStarted: '2026-12-21' };
+  const calls = [];
+  const report = dateReport({ all_tests: [trial, { ...trial }, { browser: 'brave', reportedVersion: '160.1.104.10' }] }, endpoint => {
+    calls.push(endpoint);
+    return '2026-12-20T23:59:22Z';
+  });
+  assert.deepEqual(calls, ['ardia-browser/ardia/releases/tags/v0.2.53-nightly.2', 'brave/brave-browser/releases/tags/v1.104.10']);
+  assert.ok(report.all_tests.every(row => row.buildDate.date === '2026-12-20'));
+  assert.throws(() => dateReport({ all_tests: [{ browser: 'firefox', timeStarted: '2026-12-21' }] }), /Missing release date/);
 });
