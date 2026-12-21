@@ -18,6 +18,7 @@ const process = require('process');
 const render = require('./render');
 const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
+const { runCookiePages } = require('./tracking-cookie-test');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey, assertSupportedHost } = require('./utils');
 const { observeDomains, runDnsTests } = require('./dns-test.js');
@@ -407,11 +408,16 @@ const analyzeTrackingCookieTestResults = (leakyHosts) => {
   return analyzedResults;
 };
 
+const resetBrowserSession = async browserSession => {
+  closeWebSocket(browserSession.websocket);
+  browserSession.websocket = await createWebsocket();
+};
+
 const runTrackingCookieTest = async (browserSession) => {
-  await runPageTest(
-    browserSession, `${kIframeRootSame}/tracking_content.html?manual=true&write_cookies=true`);
-  await runPageTest(
-    browserSession, `${kIframeRootDifferent}/tracking_content.html?manual=true&read_cookies=true`);
+  await runCookiePages(browserSession, [
+    `${kIframeRootSame}/tracking_content.html?manual=true&write_cookies=true`,
+    `${kIframeRootDifferent}/tracking_content.html?manual=true&read_cookies=true`
+  ], runPageTest, () => resetBrowserSession(browserSession));
   const leakyHosts = cookieProxy.getLeakyHosts(browserSession.websocket._sessionId);
   return analyzeTrackingCookieTestResults(leakyHosts);
 };
@@ -479,17 +485,15 @@ const runTestsStage1 = async ({ browserSession, categories }) => {
 
 const runTestsStage2 = async ({ browserSession, categories }) => {
   await browserSession.browser.launch(false);
-  const results = {};
-  // Tracking cookies
-  if (browserSession.browser instanceof DesktopBrowser &&
-    (categories.includes('trackingCookies'))) {
-    // Now compile the results into a final format.
-    log('running trackingCookies');
-    const trackingCookieResult = await runTrackingCookieTest(browserSession);
-    Object.assign(results, { tracker_cookies: trackingCookieResult });
+  try {
+    if (browserSession.browser instanceof DesktopBrowser && categories.includes('trackingCookies')) {
+      log('running trackingCookies');
+      return { tracker_cookies: await runTrackingCookieTest(browserSession) };
+    }
+    return {};
+  } finally {
+    await browserSession.browser.kill();
   }
-  await browserSession.browser.kill();
-  return results;
 };
 
 // Merge per-domain platform-fingerprint probe results. If a probe's value
@@ -620,7 +624,7 @@ const runTests = async (
     let testResultsSettingsFingerprint = null;
     await DesktopBrowser.setGlobalProxyUsageEnabled(true, mitmProxyPort);
     try {
-      const stage2DeadlineMs = 100000;
+      const stage2DeadlineMs = 240000; // Four 45 s page waits plus browser restarts.
       testResultsStage2 = await deadlinePromise(
         `${browserSpec.browser} stage 2`,
         runTestsStage2({ browserSession, categories }),
@@ -639,10 +643,7 @@ const runTests = async (
     }
     const fingerprintOptions = {
       runPageTest,
-      resetSession: async () => {
-        closeWebSocket(browserSession.websocket);
-        browserSession.websocket = await createWebsocket();
-      }
+      resetSession: () => resetBrowserSession(browserSession)
     };
     if (categories.includes('screenFingerprint')) {
       testResultsScreenFingerprint = await deadlinePromise(

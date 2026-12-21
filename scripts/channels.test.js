@@ -160,3 +160,27 @@ test('Safari shutdown tracks only the main browser executable', t => {
     assert.doesNotMatch(contents + '/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension', pattern);
   }
 });
+
+test('cookie read timeout repeats both pages once in a new session', async () => {
+  const { runCookiePages } = require('./tracking-cookie-test');
+  const calls = [];
+  const session = { browser: {
+    kill: () => calls.push('kill'),
+    launch: clean => calls.push(clean)
+  } };
+  const reset = () => calls.push('reset');
+  const timeout = Object.assign(new Error('timeout'), { code: 'EVENT_TIMEOUT' });
+  const urls = ['write', 'read'];
+  await runCookiePages(session, urls, async (_, url, ms) => {
+    assert.equal(ms, 45000);
+    calls.push(url);
+    if (calls.length === 2) throw timeout;
+  }, reset);
+  assert.deepEqual(calls, ['write', 'read', 'kill', 'reset', false, 'write', 'read']);
+  calls.length = 0;
+  await assert.rejects(runCookiePages(session, urls, async () => { throw timeout; }, reset), timeout);
+  assert.deepEqual(calls, ['kill', 'reset', false]);
+  calls.length = 0;
+  await assert.rejects(runCookiePages(session, urls, async () => { throw Error('other'); }, reset), /other/);
+  assert.deepEqual(calls, []);
+});
