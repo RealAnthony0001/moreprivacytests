@@ -18,6 +18,7 @@ const process = require('process');
 const render = require('./render');
 const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
+const { runDeviceProbe } = require('./device-fingerprint-test');
 const { runCookiePages } = require('./tracking-cookie-test');
 const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
@@ -120,8 +121,10 @@ const eventPromise = async (eventSource, eventType, timeout) =>
 
 const websocketCloseError = (code, reason) => {
   const reasonText = reason?.toString?.() ?? '';
-  return new Error(
+  const error = new Error(
     `websocket closed (code ${code}${reasonText ? `: ${reasonText}` : ''})`);
+  error.websocketCloseCode = code;
+  return error;
 };
 
 const nextMessage = async (websocket, timeout) => {
@@ -639,7 +642,10 @@ const runTests = async (
     if (categories.includes('deviceFingerprint')) {
       testResultsDeviceFingerprint = await deadlinePromise(
         `${browserSpec.browser} deviceFingerprint`,
-        runDeviceFingerprintTests(browserSession),
+        runDeviceProbe(
+          () => runDeviceFingerprintTests(browserSession),
+          () => resetBrowserSession(browserSession)
+        ),
         240000);
     }
     const fingerprintOptions = {

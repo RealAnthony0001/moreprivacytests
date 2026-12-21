@@ -202,3 +202,19 @@ test('build dates prefer publication over final installer modification and prese
   assert.equal(merged.all_tests.length, 1);
   assert.match(resultsToDescription(merged.all_tests[0]), /title="Release date \(UTC\)">2026-12-03/);
 });
+
+test('device probes retry abnormal closure once and propagate other errors', async () => {
+  const { runDeviceProbe } = require('./device-fingerprint-test');
+  const closed = Object.assign(new Error('closed'), { websocketCloseCode: 1006 });
+  let resets = 0;
+  const reset = async () => { resets++; };
+  const probe = async () => {
+    if (!resets) throw closed;
+    return 'complete';
+  };
+  assert.equal(await runDeviceProbe(probe, reset), 'complete');
+  assert.equal(resets, 1);
+  await assert.rejects(runDeviceProbe(async () => { throw closed; }, reset), closed);
+  await assert.rejects(runDeviceProbe(async () => { throw new Error('other'); }, reset), /other/);
+  assert.equal(resets, 2);
+});
