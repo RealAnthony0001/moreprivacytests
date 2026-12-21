@@ -5,13 +5,15 @@ on:
 
 jobs:
   checks:
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
       - name: Install curl with HTTP/3
         run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew install curl
+          "$(brew --prefix curl)/bin/curl" --version | grep -w HTTP3
           echo "$(brew --prefix curl)/bin" >> "$GITHUB_PATH"
 
       - name: Run preflight checks
