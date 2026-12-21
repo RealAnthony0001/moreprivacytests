@@ -31,7 +31,9 @@ Or set `WEBSITE_DIR` to that checkout. Running tests only requires this reposito
 
 ## Automated comparisons
 
-[GitHub Actions](https://github.com/RealAnthony0001/moreprivacytests/actions/workflows/desktop-tests.yml) runs the desktop suite on pushes to main, daily at midnight UTC and on manual dispatch. Each browser runs twice on independent Apple Silicon (ARM64) runners using macOS 26. The two trials support fingerprint consistency checks. It groups completed trials by browser and channel, then deploys [the report](https://realanthony0001.github.io/moreprivacytests/) and [raw JSON](https://realanthony0001.github.io/moreprivacytests/desktop.json) to GitHub Pages.
+[GitHub Actions](https://github.com/RealAnthony0001/moreprivacytests/actions/workflows/desktop-tests.yml) runs the desktop suite on pushes to main, daily at midnight UTC and on manual dispatch. After installation, each job checks the previous completed, non-cancelled main run. If both trials for the same browser and channel match the installed version, it reuses the corresponding trial and skips testing. Missing or incomplete pairs trigger fresh tests. Select **Test even unchanged browser versions** on manual dispatch to refresh all results.
+
+Each newly tested browser runs twice on independent Apple Silicon (ARM64) runners using macOS 26. The two trials support fingerprint consistency checks. It groups completed trials by browser and channel, then deploys [the report](https://realanthony0001.github.io/moreprivacytests/) and [raw JSON](https://realanthony0001.github.io/moreprivacytests/desktop.json) to GitHub Pages.
 
 The report lists browsers with no completed trials. Check the linked run for individual failures. If no usable results are produced, deployment stops and the previous site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
 

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force:
+        description: Test even unchanged browser versions
+        type: boolean
+        default: false
   schedule:
     - cron: '0 0 * * *'
 
@@ -39,6 +44,9 @@ jobs:
     uses: ./.github/workflows/preflight.yml
 
   desktop-tests:
+    permissions:
+      contents: read
+      actions: read
     needs: [checks, preflight]
     strategy:
       fail-fast: false
@@ -63,10 +71,24 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node desktop-install ${{ matrix.browser }}
 
+      - name: Find previous desktop report
+        if: ${{ !inputs.force }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh previous-report.sh "$GITHUB_RUN_ID"
+
+      - name: Reuse matching browser trial
+        id: previous
+        if: ${{ !inputs.force }}
+        run: node reuse-trial.js ${{ matrix.browser }} ${{ matrix.trial }}
+
       - name: Start DNS monitor
+        if: steps.previous.outputs.reused != 'true'
         run: sudo node monitor-dns.js &
 
       - name: Run tests
+        if: steps.previous.outputs.reused != 'true'
         run: |
           node test --browser=${{ matrix.browser }} --runner=macos-26 --out=../${RESULT_FILE}.json
         timeout-minutes: 30

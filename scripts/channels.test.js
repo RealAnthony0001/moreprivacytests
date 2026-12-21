@@ -218,3 +218,17 @@ test('device probes retry abnormal closure once and propagate other errors', asy
   await assert.rejects(runDeviceProbe(async () => { throw new Error('other'); }, reset), /other/);
   assert.equal(resets, 2);
 });
+
+test('reuse preserves distinct trials only for a complete matching version and channel', () => {
+  const { selectTrial } = require('./reuse-trial');
+  const pair = [1, 2].map(id => ({
+    browser: 'helium', channel: 'dev', reportedVersion: '1.2', testResults: { id }
+  }));
+  const select = (rows, trial = 1) => selectTrial({ all_tests: rows }, 'helium', 'dev', '1.2', trial);
+  assert.deepEqual(select(pair).all_tests, [pair[0]]);
+  assert.deepEqual(select(pair, 2).all_tests, [pair[1]]);
+  assert.equal(select(pair.slice(1)), undefined);
+  for (const change of [{ browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { testResults: {} }]) {
+    assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
+  }
+});
