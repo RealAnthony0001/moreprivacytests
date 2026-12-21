@@ -6,7 +6,7 @@ const selectTrial = (report, browser, channel, version, trial) => {
   const pair = report.all_tests.filter(test =>
     test.browser === browser && test.channel === channel && !test.extension);
   if (!version || pair.length !== 2 || !pair.every(test =>
-    test.reportedVersion === version && test.testResults && Object.keys(test.testResults).length)) return;
+    test.runner === 'xcode-27' && test.reportedVersion === version && test.testResults && Object.keys(test.testResults).length)) return;
   const selected = pair[trial - 1];
   if (selected) return { ...report, all_tests: [selected] };
 };

@@ -1,6 +1,6 @@
 # Desktop tests
 
-GitHub Actions runs browser trials on macOS 26. Local runs allow other macOS versions. Both require Apple Silicon (ARM64). Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
+GitHub Actions runs browser trials on macOS 27. Local runs allow other macOS versions. Both require Apple Silicon (ARM64). Use a dedicated macOS test account. The suite quits browsers and changes system proxy, DNS, screen and browser settings. Safari Technology Preview uses the account's own profile.
 
 From this directory, use Node 24 and run
 

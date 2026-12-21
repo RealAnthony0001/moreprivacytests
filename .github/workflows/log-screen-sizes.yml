@@ -5,13 +5,13 @@ on:
 
 jobs:
   screen-sizes:
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
 
       - name: Runner info
         run: |
-          echo "runner=macos-26"
+          echo "runner=xcode-27"
           echo "arch=$(uname -m)"
           sw_vers
 

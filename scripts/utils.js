@@ -90,8 +90,8 @@ const assertSupportedHost = ({
   }
   if (!ci) return;
   const version = release();
-  if (version.split('.')[0] !== '26') {
-    throw new Error(`Tests require macOS 26, not macOS ${version}`);
+  if (version.split('.')[0] !== '27') {
+    throw new Error(`Tests require macOS 27, not macOS ${version}`);
   }
 };
 

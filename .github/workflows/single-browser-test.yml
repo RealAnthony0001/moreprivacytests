@@ -42,7 +42,7 @@ env:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: scripts
@@ -72,7 +72,7 @@ jobs:
           fi
           node test \
             --browser="$RESULT_BROWSER" \
-            --runner=macos-26 \
+            --runner=xcode-27 \
             --out=../${RESULT_FILE}.json \
             "${CATEGORIES_ARGS[@]}"
         timeout-minutes: 30

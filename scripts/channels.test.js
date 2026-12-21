@@ -73,18 +73,19 @@ test('select only Apple Silicon GitHub downloads', () => {
   }
 });
 
-test('require Apple Silicon and pin macOS 26 in Actions', () => {
+test('require Apple Silicon and pin macOS 27 in Actions', () => {
   const host = (platform, arch, version) => ({ platform, arch, ci: true, release: () => version });
-  assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '26.2')));
-  const newer = host('darwin', 'arm64', '27.4');
-  assert.throws(() => assertSupportedHost(newer), /macOS 26/);
+  assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '27.2')));
+  const newer = host('darwin', 'arm64', '28.4');
+  assert.throws(() => assertSupportedHost(newer), /macOS 27/);
   assert.doesNotThrow(() => assertSupportedHost({ ...newer, ci: false }));
   assert.throws(() => assertSupportedHost({ ...newer, ci: false, arch: 'x64' }), /Apple Silicon/);
   for (const [args, error] of [
-    [host('darwin', 'x64', '26.2'), /Apple Silicon/],
-    [host('linux', 'arm64', '26.2'), /Apple Silicon/],
-    [host('win32', 'x64', '26.2'), /Apple Silicon/],
-    [host('darwin', 'arm64', '15.7'), /macOS 26, not macOS 15.7/]
+    [host('darwin', 'x64', '27.2'), /Apple Silicon/],
+    [host('linux', 'arm64', '27.2'), /Apple Silicon/],
+    [host('win32', 'x64', '27.2'), /Apple Silicon/],
+    [host('darwin', 'arm64', '26.2'), /macOS 27/],
+    [host('darwin', 'arm64', '15.7'), /macOS 27, not macOS 15.7/]
   ]) {
     assert.throws(() => assertSupportedHost(args), error);
   }
@@ -222,13 +223,13 @@ test('device probes retry abnormal closure once and propagate other errors', asy
 test('reuse preserves distinct trials only for a complete matching version and channel', () => {
   const { selectTrial } = require('./reuse-trial');
   const pair = [1, 2].map(id => ({
-    browser: 'helium', channel: 'dev', reportedVersion: '1.2', testResults: { id }
+    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', testResults: { id }
   }));
   const select = (rows, trial = 1) => selectTrial({ all_tests: rows }, 'helium', 'dev', '1.2', trial);
   assert.deepEqual(select(pair).all_tests, [pair[0]]);
   assert.deepEqual(select(pair, 2).all_tests, [pair[1]]);
   assert.equal(select(pair.slice(1)), undefined);
-  for (const change of [{ browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { testResults: {} }]) {
+  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { testResults: {} }]) {
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
   }
 });

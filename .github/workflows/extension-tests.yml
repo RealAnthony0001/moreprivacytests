@@ -31,7 +31,7 @@ jobs:
           - { slug: brave-privacy-badger, extension: pkehgijcmpdhfbdbbnkijodmdjhbjlgp }
           - { slug: brave-jshelter, extension: ammoloihpcbognfddfjcljgembpibcmb }
           - { slug: brave-privacy-magic, extension: cobojehlalmfnplnblndhofhgeglljkc }
-    runs-on: macos-26
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: scripts
@@ -56,7 +56,7 @@ jobs:
             EXTENSION_FLAG="--extension=${{ matrix.config.extension }}"
           fi
           node test --browser=brave ${EXTENSION_FLAG} \
-            --runner=macos-26 \
+            --runner=xcode-27 \
             --out=../${RESULT_FILE}.json
         timeout-minutes: 30
 

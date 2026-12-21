@@ -3,7 +3,7 @@
 // Usage: `node test --browser=firefox --out=../firefox.json`
 //        `node test --browser=firefox --out=../firefox.json`
 //        `node test --browser=brave --extension=<store id> --out=../brave.json`
-//        `node test --browser=brave --runner=macos-26 --out=../brave.json`
+//        `node test --browser=brave --runner=xcode-27 --out=../brave.json`
 
 // ## imports
 

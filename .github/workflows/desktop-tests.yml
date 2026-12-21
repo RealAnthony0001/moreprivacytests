@@ -54,7 +54,7 @@ jobs:
         browser: [ardia, brave, firefox, helium, ladybird, safari]
         # Two independent runners are needed for fingerprint consistency checks.
         trial: [1, 2]
-    runs-on: macos-26
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: scripts
@@ -90,7 +90,7 @@ jobs:
       - name: Run tests
         if: steps.previous.outputs.reused != 'true'
         run: |
-          node test --browser=${{ matrix.browser }} --runner=macos-26 --out=../${RESULT_FILE}.json
+          node test --browser=${{ matrix.browser }} --runner=xcode-27 --out=../${RESULT_FILE}.json
         timeout-minutes: 30
 
       - name: Upload results
