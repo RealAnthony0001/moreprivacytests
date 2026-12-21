@@ -19,6 +19,7 @@ const render = require('./render');
 const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
 const { runCookiePages } = require('./tracking-cookie-test');
+const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey, assertSupportedHost } = require('./utils');
 const { observeDomains, runDnsTests } = require('./dns-test.js');
@@ -681,6 +682,7 @@ const runTests = async (
       extension,
       testResults,
       timeStarted,
+      buildDate: readBuildDate(browserSession.browser._appPath),
       reportedVersion: await browserSession.browser.version(),
       os: os.type(),
       os_version: os.version(),

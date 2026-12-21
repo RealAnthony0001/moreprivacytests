@@ -1,3 +1,4 @@
+const { buildDate, saveBuildDate } = require('./build-date');
 const fs = require('fs');
 const fsPromises = require('fs/promises');
 const os = require('os');
@@ -9,10 +10,11 @@ const { buildsFor, installedBuild, defaultAppDirectory } = require('./desktop-co
 
 const downloadFile = (url, destPath) => {
   if (new URL(url).protocol !== 'https:') throw new Error('Expected an HTTPS installer URL');
-  execFileSync('curl', [
+  return execFileSync('curl', [
+    '--dump-header', '-',
     '-L', '-f', '--http1.1', '--retry', '5', '--retry-all-errors', '--retry-delay', '2',
     '-C', '-', '-o', destPath, '--', url
-  ]);
+  ], { encoding: 'utf8' });
 };
 
 // e.g. Safari Technology Preview links on https://developer.apple.com/safari/resources/
@@ -44,17 +46,18 @@ const releaseUrl = (browser, release) => {
 const ladybirdDownload = (manifest) => {
   const asset = [...manifest.releases]
     .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
-    .flatMap(release => release.downloads)
+    .flatMap(release => release.downloads.map(file => ({ ...file, published: release.published })))
     .find(file => file.platform === 'macOS' && file.architecture === 'arm64' && file.name.endsWith('.dmg'));
   if (!asset) throw new Error('No Ladybird DMG for macOS arm64');
   return asset;
 };
 
-const getDmgUrl = (browser, build) => {
-  if (build.page) return resolvePageReleaseDmgUrl({ url: build.page });
-  if (!build.repo) return build.url;
+const getDownload = (browser, build) => {
+  if (build.page) return { url: resolvePageReleaseDmgUrl({ url: build.page }) };
+  if (!build.repo) return { url: build.url };
   const data = execFileSync('curl', ['-fsSL', `https://api.github.com/repos/${build.repo}/releases/latest`], { encoding: 'utf8' });
-  return releaseUrl(browser, JSON.parse(data));
+  const release = JSON.parse(data);
+  return { url: releaseUrl(browser, release), published: release.published_at };
 };
 
 const verifyInstaller = (installerPath, expectedKind) => {
@@ -106,12 +109,12 @@ const installFromDmg = async (browserKey, build) => {
     const asset = build.manifest
       ? ladybirdDownload(JSON.parse(execFileSync('curl', ['-fsSL', build.manifest], { encoding: 'utf8' })))
       : null;
-    const dmgUrl = asset ? asset.url : getDmgUrl(browserKey, build);
+    const { url: dmgUrl, published } = asset ?? getDownload(browserKey, build);
     if (!dmgUrl) {
       throw new Error(`No DMG URL configured for "${browserKey}"`);
     }
     console.log(`Downloading ${browserKey} from ${dmgUrl}`);
-    downloadFile(dmgUrl, dmgPath);
+    const date = buildDate(published, downloadFile(dmgUrl, dmgPath));
     verifyInstaller(dmgPath, 'DMG');
     if (asset) {
       const hash = require('node:crypto').createHash('sha256');
@@ -133,6 +136,7 @@ const installFromDmg = async (browserKey, build) => {
       if (!fs.existsSync(destApp)) {
         throw new Error(`PKG install did not create ${destApp}`);
       }
+      saveBuildDate(destApp, date);
       console.log(`Installed ${path.basename(destApp)} to ${directory}`);
       return;
     }
@@ -148,6 +152,7 @@ const installFromDmg = async (browserKey, build) => {
     } finally {
       await fsPromises.rm(staged, { recursive: true, force: true });
     }
+    saveBuildDate(destApp, date);
     console.log(`Installed ${path.basename(destApp)} to ${directory}`);
   } finally {
     if (mounted) {

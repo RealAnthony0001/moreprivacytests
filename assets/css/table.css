@@ -328,3 +328,9 @@ table.comparison-table .date {
     content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23ff98a6' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
   }
 }
+
+.build-date {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+}

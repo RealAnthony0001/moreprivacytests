@@ -184,3 +184,19 @@ test('cookie read timeout repeats both pages once in a new session', async () =>
   await assert.rejects(runCookiePages(session, urls, async () => { throw Error('other'); }, reset), /other/);
   assert.deepEqual(calls, []);
 });
+
+test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
+  const { buildDate } = require('./build-date');
+  const { resultsToDescription, aggregateRepeatedTrials } = require('./render');
+  const redirect = 'HTTP/2 302\r\nLast-Modified: Tue, 01 Dec 2026 10:00:00 GMT\r\n\r\n';
+  const headers = redirect + 'HTTP/2 200\r\nlast-modified: Wed, 02 Dec 2026 10:00:00 GMT\r\n\r\n';
+  assert.equal(buildDate(null, redirect + 'HTTP/2 200\r\n\r\n'), undefined);
+  const trial = { browser: 'firefox', channel: 'nightly', reportedVersion: '123', testResults: {} };
+  assert.doesNotMatch(resultsToDescription(trial), /build-date/);
+  const estimate = { ...trial, buildDate: buildDate(null, headers) };
+  assert.match(resultsToDescription(estimate), /123<\/span><br><time [^>]+>≈ 2026-12-02/);
+  const exact = { ...trial, buildDate: buildDate('2026-12-03T02:00:00Z', headers) };
+  const merged = aggregateRepeatedTrials({ all_tests: [trial, estimate, exact] });
+  assert.equal(merged.all_tests.length, 1);
+  assert.match(resultsToDescription(merged.all_tests[0]), /title="Release date \(UTC\)">2026-12-03/);
+});

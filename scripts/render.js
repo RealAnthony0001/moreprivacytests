@@ -147,7 +147,7 @@ const tooltipScript = `
 // the header for the column showing thoses tests.
 const resultsToDescription = ({
   browser, channel,
-  reportedVersion, timeStarted,
+  reportedVersion, timeStarted, buildDate,
   os, os_version,
   prefs, extension
 }) => {
@@ -161,11 +161,16 @@ const resultsToDescription = ({
     reportedVersion = '259 (27.0)';
   }
   const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(buildDate?.date) ? buildDate.date : null;
+  const labelDate = buildDate?.source === 'publisher' ? 'Release date' : 'Estimated release date from installer Last-Modified';
+  const dateLine = date
+    ? `<br><time class="build-date" datetime="${date}" title="${labelDate} (UTC)">${buildDate.source === 'publisher' ? '' : '≈ '}${date}</time>`
+    : '';
   let finalText = `
   <span>
     <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
     ${browserFinal}<br>${preview ? 'Technology Preview' : label || ''}<br>
-    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>
+    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>${dateLine}
   </span>`;
   if (prefs) {
     for (const key of Object.keys(prefs).sort()) {
@@ -552,10 +557,12 @@ const aggregateRepeatedTrials = (results) => {
   const aggregatedResults = new Map();
   for (const test of results.all_tests) {
     if (test && test.testResults) {
-      const key = resultsToDescription(test);
+      const key = resultsToDescription({ ...test, buildDate: undefined });
       // console.log(key);
       if (aggregatedResults.has(key)) {
-        const testResultsForRound = aggregatedResults.get(key).testResults;
+        const existing = aggregatedResults.get(key);
+        if (!existing.buildDate || test.buildDate?.source === 'publisher') existing.buildDate = test.buildDate;
+        const testResultsForRound = existing.testResults;
         if (testResultsForRound) {
           for (const subcategory of ['supercookies', 'session_1p', 'session_3p', 'device_fingerprinting',
             'settings_fingerprinting', 'https', 'misc', 'navigation',
@@ -674,4 +681,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { render, contentPage, readDesktopResults };
+module.exports = { resultsToDescription, aggregateRepeatedTrials, render, contentPage, readDesktopResults };
