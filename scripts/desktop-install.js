@@ -55,7 +55,13 @@ const ladybirdDownload = (manifest) => {
 const getDownload = (browser, build) => {
   if (build.page) return { url: resolvePageReleaseDmgUrl({ url: build.page }) };
   if (!build.repo) return { url: build.url };
-  const data = execFileSync('curl', ['-fsSL', `https://api.github.com/repos/${build.repo}/releases/latest`], { encoding: 'utf8' });
+  const token = process.env.GITHUB_TOKEN;
+  const url = `https://api.github.com/repos/${build.repo}/releases/latest`;
+  // Keep credentials out of command arguments and curl error messages.
+  const data = execFileSync('curl', ['-fsSL', '--header', '@-', url], {
+    encoding: 'utf8',
+    input: token ? `Authorization: Bearer ${token}\n` : ''
+  });
   const release = JSON.parse(data);
   return { url: releaseUrl(browser, release), published: release.published_at };
 };

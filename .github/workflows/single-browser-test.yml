@@ -55,6 +55,8 @@ jobs:
       - uses: ./.github/actions/macos-test-setup
 
       - name: Install browser
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node desktop-install "$RESULT_BROWSER"
 
       - name: Start DNS monitor
