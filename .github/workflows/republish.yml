@@ -45,10 +45,13 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: true
           PAGES_REPORT: '1'
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.run_id }}
         run: |
           npm ci
           mkdir ../site
           cp ../report/desktop.json ../site/
+          node complete-report.js ../site/desktop.json "$SOURCE_RUN"
           node render.js ../site/desktop.json
           mv ../site/desktop.html ../site/index.html
       - uses: actions/upload-pages-artifact@v5

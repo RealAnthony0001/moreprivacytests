@@ -8,6 +8,7 @@ const { groupBy, maxBy } = require('lodash');
 const { render, readDesktopResults } = require('./render');
 
 const { macOSdefaultBrowserSettings } = require('./desktop-constants');
+const { completeReport, previousReports } = require('./complete-report');
 const PAGE_NAMES = ['desktop'];
 
 const walkJsonFiles = (dir) => {
@@ -79,12 +80,16 @@ const removeMinorityVersions = (files) => {
 };
 
 const renderPageFromFiles = async ({ name, files, outDir, aggregate }) => {
-  if (files.length === 0) {
+  const publishing = name === 'desktop' && process.env.PAGES_REPORT;
+  if (!publishing && files.length === 0) {
     throw new Error(`No JSON files found for ${name}`);
   }
   console.log(`Rendering ${name} from ${files.length} file(s)`);
   const outJson = path.join(outDir, `${name}.json`);
-  fs.writeFileSync(outJson, JSON.stringify(mergeResultsFiles(files)));
+  const current = files.length ? mergeResultsFiles(files) : { platform: 'Desktop', all_tests: [] };
+  const report = publishing ? completeReport(current, previousReports(process.env.GITHUB_RUN_ID)) : current;
+  if (publishing) report.timeStarted = new Date().toISOString();
+  fs.writeFileSync(outJson, JSON.stringify(report));
   await render({ dataFiles: [outJson], aggregate });
 };
 
@@ -108,7 +113,7 @@ const main = async () => {
   }
   const buckets = bucketFiles(walkJsonFiles(dir));
   for (const name of PAGE_NAMES) {
-    if (buckets[name].length === 0) {
+    if (!process.env.PAGES_REPORT && buckets[name].length === 0) {
       console.log(`Skipping ${name}: no result files`);
       continue;
     }

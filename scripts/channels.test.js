@@ -232,3 +232,19 @@ test('reuse preserves distinct trials only for a complete matching version and c
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
   }
 });
+
+test('publishing fills only missing browsers from their newest usable report', () => {
+  const { completeReport } = require('./complete-report');
+  const report = (...names) => ({
+    all_tests: names.map(browser => ({ browser, reportedVersion: '1', testResults: { ok: true } }))
+  });
+  const current = report('brave', 'firefox', 'ardia', 'safari');
+  const recent = report('firefox', 'helium', 'helium', 'ladybird');
+  recent.all_tests[3].testResults = {};
+  const older = report('helium', 'ladybird');
+  const result = completeReport(current, [recent, older]);
+  assert.deepEqual(result.all_tests, [...current.all_tests, ...recent.all_tests.slice(1, 3), older.all_tests[1]]);
+  assert.throws(() => completeReport(current, [recent]), /ladybird/);
+  assert.deepEqual(completeReport(report(), [result]).all_tests.map(row => row.browser).sort(),
+    result.all_tests.map(row => row.browser).sort());
+});

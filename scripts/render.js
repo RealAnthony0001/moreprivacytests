@@ -149,7 +149,7 @@ const resultsToDescription = ({
   browser, channel,
   reportedVersion, timeStarted, buildDate,
   os, os_version,
-  prefs, extension
+  prefs, extension, showTestDate = true
 }) => {
   const browserFinal = browser;
   const label = macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
@@ -166,11 +166,14 @@ const resultsToDescription = ({
   const dateLine = date
     ? `<br><time class="build-date" datetime="${date}" title="${labelDate} (UTC)">${buildDate.source === 'publisher' ? '' : '≈ '}${date}</time>`
     : '';
+  const tested = process.env.PAGES_REPORT && showTestDate && /^\d{4}-\d{2}-\d{2}T/.test(timeStarted)
+    ? `<br><small>Tested ${timeStarted.slice(0, 10)}</small>`
+    : '';
   let finalText = `
   <span>
     <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
     ${browserFinal}<br>${preview ? 'Technology Preview' : label || ''}<br>
-    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>${dateLine}
+    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>${dateLine}${tested}
   </span>`;
   if (prefs) {
     for (const key of Object.keys(prefs).sort()) {
@@ -446,7 +449,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
       body,
       className: 'comparison-table'
     }) +
-    `<p class="footer">Tests ran at ${results.timeStarted ? results.timeStarted.replace('T', ' ').replace(/\.[0-9]{0,3}Z/, ' UTC') : '??'}.
+    `<p class="footer">${process.env.PAGES_REPORT ? 'Report dated' : 'Tests ran at'} ${results.timeStarted ? results.timeStarted.replace('T', ' ').replace(/\.[0-9]{0,3}Z/, ' UTC') : '??'}.
          Source version: <a href="https://github.com/RealAnthony0001/moreprivacytests/tree/${results.git}"
     >${results.git.slice(0, 8)}</a>.
     Raw data in <a href="${jsonFilename}">JSON</a>. Independent results based on <a href="https://github.com/privacytests/privacytests">PrivacyTests</a>.
@@ -557,7 +560,7 @@ const aggregateRepeatedTrials = (results) => {
   const aggregatedResults = new Map();
   for (const test of results.all_tests) {
     if (test && test.testResults) {
-      const key = resultsToDescription({ ...test, buildDate: undefined });
+      const key = resultsToDescription({ ...test, buildDate: undefined, showTestDate: false });
       // console.log(key);
       if (aggregatedResults.has(key)) {
         const existing = aggregatedResults.get(key);

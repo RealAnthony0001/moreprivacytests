@@ -35,6 +35,6 @@ Or set `WEBSITE_DIR` to that checkout. Running tests only requires this reposito
 
 Each newly tested browser runs twice on independent Apple Silicon (ARM64) runners using macOS 26. The two trials support fingerprint consistency checks. It groups completed trials by browser and channel, then deploys [the report](https://realanthony0001.github.io/moreprivacytests/) and [raw JSON](https://realanthony0001.github.io/moreprivacytests/desktop.json) to GitHub Pages.
 
-The report lists browsers with no completed trials. Check the linked run for individual failures. If no usable results are produced, deployment stops and the previous site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
+All six browsers stay visible. For each browser with no completed trial, publishing searches earlier main reports newest first, including reports from partially failed runs. Each column shows its test date. If any browser has no usable history, deployment stops and the existing site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
 
 Browser headers show the build's release date in UTC below the version. An ≈ marks an estimate from the downloaded installer's Last-Modified header when the publisher provides no release date. Reports omit the date if neither source is available.

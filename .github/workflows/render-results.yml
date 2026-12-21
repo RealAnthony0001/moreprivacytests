@@ -56,8 +56,10 @@ jobs:
 
       - name: Render summary pages
         env:
+          GH_TOKEN: ${{ github.token }}
           PAGES_REPORT: ${{ inputs.artifact-name == 'rendered-pages' && '1' || '' }}
         run: |
+          mkdir -p ../artifacts
           PAGES_FLAG=""
           if [ -n "${{ inputs.pages }}" ]; then
             PAGES_FLAG="--pages=${{ inputs.pages }}"
