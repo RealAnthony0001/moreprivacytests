@@ -76,7 +76,8 @@ table.comparison-table tr th.table-header:not(:first-child) {
 }
 .comparison-note {
   text-align: center;
-  margin-top: 6px;
+  flex-basis: 100%;
+  order: 1;
 }
 .result-counts img {
   width: 11px;
@@ -187,8 +188,10 @@ table.comparison-table .date {
   display: flex;
 }
 #issueBanner {
-  font-style: italic;
-  font-size: 16px;
+  padding: 2px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--date);
   border-bottom: 1px solid var(--border);
 }
 #navBanner {
@@ -219,42 +222,33 @@ table.comparison-table .date {
 .navItem:hover {
   opacity: 100%;
 }
+#issueBanner + [role="status"] {
+  margin: 2px 12px 0;
+  font-size: 12px;
+}
 #legend {
-  flex-direction: column;
-  font-size: 14px;
+  flex-wrap: wrap;
   justify-content: center;
-  align-content: stretch;
-  vertical-align: top;
+  align-items: center;
+  gap: 2px 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  border-bottom: 1px solid var(--border);
 }
 #key {
-    display: flex;
-  flex-direction: row;
-  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  align-content: stretch;
-  vertical-align: top;
-}
-#key div {
-  padding: 0px 10px;
-  vertical-align: top;
+  gap: 2px 18px;
 }
 #legend .marker {
   display: inline-block;
-  transform: scale(1.1);
-  padding: 0px 1px;
   vertical-align: middle;
 }
 #instructions {
-  font-size: 16px;
-  justify-content: center;
-  align-content: stretch;
-  vertical-align: top;
-  border-bottom: 1px dotted var(--border);
-}
-.banner .click-anywhere {
-  color: var(--muted);
-  font-size: 14px;
-  display: inline-block;
+  padding: 0;
+  color: var(--date);
 }
 .dataPoint {
   display: inline-block;
@@ -333,4 +327,32 @@ table.comparison-table .date {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: normal;
+}
+
+/* Keep report controls on screen when the comparison table is wider. */
+.wrapper > .header,
+#issueBanner,
+#issueBanner + [role="status"],
+#legend {
+  box-sizing: border-box;
+  max-width: 100vw;
+  top: auto;
+  position: sticky;
+  left: 0;
+}
+
+@media (max-width: 600px) {
+  #issueBanner {
+    flex-wrap: wrap;
+  }
+  .left-heading, .right-heading {
+    width: 50%;
+  }
+  .middle-heading {
+    order: 1;
+    width: 100%;
+  }
+  #legend, #key {
+    column-gap: 10px;
+  }
 }
