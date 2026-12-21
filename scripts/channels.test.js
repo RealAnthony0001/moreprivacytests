@@ -164,10 +164,12 @@ test('Safari shutdown tracks only the main browser executable', t => {
 test('cookie read timeout repeats both pages once in a new session', async () => {
   const { runCookiePages } = require('./tracking-cookie-test');
   const calls = [];
-  const session = { browser: {
-    kill: () => calls.push('kill'),
-    launch: clean => calls.push(clean)
-  } };
+  const session = {
+    browser: {
+      kill: () => calls.push('kill'),
+      launch: clean => calls.push(clean)
+    }
+  };
   const reset = () => calls.push('reset');
   const timeout = Object.assign(new Error('timeout'), { code: 'EVENT_TIMEOUT' });
   const urls = ['write', 'read'];
