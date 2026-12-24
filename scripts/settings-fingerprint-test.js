@@ -232,8 +232,8 @@ const probeSettings = async (browserSession, config, runPageTest, resetSession) 
   try {
     return await probe();
   } catch (error) {
-    if (error.code !== 'EVENT_TIMEOUT') throw error;
-    log('settings fingerprinting: retrying after timeout', config.id, error.message);
+    if (error.code !== 'EVENT_TIMEOUT' && error.websocketCloseCode !== 1006) throw error;
+    log('settings fingerprinting: retrying probe', config.id, error.message);
     // Discard partial results and isolate late replies from the retry.
     await resetSession();
     return await probe();

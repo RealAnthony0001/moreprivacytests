@@ -150,8 +150,8 @@ const probeScreenSize = async (browserSession, config, runPageTest, resetSession
   try {
     return await probe();
   } catch (error) {
-    if (error.code !== 'EVENT_TIMEOUT') throw error;
-    log('screen fingerprinting: retrying after timeout', config, error.message);
+    if (error.code !== 'EVENT_TIMEOUT' && error.websocketCloseCode !== 1006) throw error;
+    log('screen fingerprinting: retrying probe', config, error.message);
     await resetSession();
     return probe();
   }
