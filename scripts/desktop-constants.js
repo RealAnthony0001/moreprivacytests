@@ -22,13 +22,6 @@ const macOSdefaultBrowserSettings = {
       release: { name: 'Ardia', repo: 'ardia-browser/ardia' }
     }
   },
-  blood: {
-    binaryName: 'blood-browser',
-    basedOn: 'blood',
-    builds: {
-      release: { name: 'Blood Browser', repo: 'context-dot-dev/blood-browser', binary: true, label: 'Headless' }
-    }
-  },
   brave: {
     usePkill: true,
     basedOn: 'chromium',

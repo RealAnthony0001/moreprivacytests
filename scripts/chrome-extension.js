@@ -46,7 +46,7 @@ const waitForDevToolsEndpoint = async (userDataDir) => {
     }
     await sleepMs(250);
   }
-  throw new Error('Browser did not open a debugging port.');
+  throw new Error('Chrome did not open a debugging port.');
 };
 
 const openWebSocket = (endpoint) => new Promise((resolve, reject) => {
@@ -183,8 +183,6 @@ const enableInstalledExtension = async ({ userDataDir, extensionId }) => {
 };
 
 module.exports = {
-  connectDevTools,
-  waitForDevToolsEndpoint,
   validateExtensionId,
   writeExternalExtension,
   enableInstalledExtension
