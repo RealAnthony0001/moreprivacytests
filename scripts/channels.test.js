@@ -7,7 +7,7 @@ const { parseBrowserKey, assertSupportedHost } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
-const { installBrowser, bundleBinary, verifyChecksum, releaseAsset, ladybirdDownload } = require('./desktop-install');
+const { installBrowser, releaseUrl, ladybirdDownload } = require('./desktop-install');
 
 const temporaryDirectory = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'channel-test-'));
@@ -21,8 +21,8 @@ const addApp = (dir, name) => {
   fs.writeFileSync(path.join(contents, 'Info.plist'), '');
 };
 
-test('only the seven desktop browsers are selected', () => {
-  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'blood', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
+test('only the six desktop browsers are selected', () => {
+  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
   assert.throws(() => parseBrowserKey('chrome-nightly'));
   const desktop = DEFAULT_BROWSERS.map(key => key + '-1.json');
   assert.deepEqual(bucketFiles([...desktop, 'brave-private-2.json',
@@ -65,49 +65,12 @@ test('install and launch use the same channel order', async t => {
 test('select only Apple Silicon GitHub downloads', () => {
   for (const [browser, names] of [
     ['helium', ['helium_1_x86_64-macos.dmg', 'helium_1_arm64-macos.dmg']],
-    ['ardia', ['Ardia-1-x86_64.dmg', 'Ardia-1.dmg']],
-    ['blood', ['blood-browser-linux-arm64.gz', 'blood-browser-macos-arm64.gz']]
+    ['ardia', ['Ardia-1-x86_64.dmg', 'Ardia-1.dmg']]
   ]) {
     const assets = names.map(name => ({ name, browser_download_url: name }));
-    assert.equal(releaseAsset(browser, { tag_name: 'v1', assets }).name, names[1]);
-    assert.throws(() => releaseAsset(browser, { tag_name: 'v1', assets: assets.slice(0, 1) }), /No arm64/);
+    assert.equal(releaseUrl(browser, { tag_name: 'v1', assets }), names[1]);
+    assert.throws(() => releaseUrl(browser, { tag_name: 'v1', assets: assets.slice(0, 1) }), /No arm64/);
   }
-});
-
-test('a verified Blood Browser binary becomes a versioned app bundle', async t => {
-  const appDir = temporaryDirectory(t);
-  const archive = path.join(appDir, 'archive');
-  fs.writeFileSync(archive, 'abc');
-  await verifyChecksum(archive, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-  await assert.rejects(verifyChecksum(archive, '0'.repeat(64)), /Checksum mismatch/);
-  await assert.rejects(verifyChecksum(archive, undefined), /Checksum mismatch/);
-  const app = path.join(appDir, 'Blood Browser.app');
-  await bundleBinary('#!/bin/sh\necho blood-browser 1.2.3\n', app, 'blood-browser');
-  const browser = new DesktopBrowser({ browser: 'blood', appDir });
-  assert.equal(browser._path, path.join(app, 'Contents/MacOS/blood-browser'));
-  // Read the file directly because these tests also run on Linux.
-  assert.match(fs.readFileSync(path.join(app, 'Contents/Info.plist'), 'utf8'),
-    /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/);
-});
-
-test('Blood Browser pages reload only when they stay empty', async () => {
-  const { recoverStalledPages } = require('./blood-pages');
-  // Empty string: the page has a document. The last three errors end the watch.
-  const run = async (states) => {
-    const loaded = [];
-    await recoverStalledPages({
-      send: async (method, { url, expression }) => {
-        if (expression?.includes('innerText')) return { result: { value: 'state' } };
-        if (method === 'Page.navigate') return loaded.push(url);
-        if (!states.length) throw new Error('closed');
-        return { result: { value: states.shift() } };
-      }
-    }, 'session', () => {});
-    return loaded;
-  };
-  assert.deepEqual(await run(['', 'a', 'a', '', 'a', 'b', 'b', '']), []);
-  assert.deepEqual(await run(['a', 'a', 'a', '', 'b', 'b', 'b']), ['a', 'b']);
-  assert.deepEqual(await run(Array(20).fill('a')), ['a', 'a']);
 });
 
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
@@ -153,6 +116,18 @@ test('keep different channels separate and reject unsupported results', t => {
     write(files[1], platform, extra);
     assert.throws(() => removeMinorityVersions(files), /Expected normal-window/);
   }
+});
+
+test('saved rows of removed browsers are ignored', t => {
+  const { readDesktopResults } = require('./render');
+  const file = path.join(temporaryDirectory(t), 'desktop.json');
+  const row = browser => ({ browser, channel: 'release', reportedVersion: '1' });
+  const read = (...browsers) => {
+    fs.writeFileSync(file, JSON.stringify({ platform: 'Desktop', all_tests: browsers.map(row) }));
+    return readDesktopResults(file).all_tests.map(test => test.browser);
+  };
+  assert.deepEqual(read('removed', 'firefox', 'removed'), ['firefox']);
+  assert.throws(() => read('removed'), /Expected normal-window/);
 });
 
 for (const [name, probe] of [
@@ -320,8 +295,8 @@ test('only new versions and missing trials request a macOS runner', async () => 
     all_tests: [
       ...pair('ardia', 'nightly', '1-nightly.2'), ...pair('brave', 'nightly', '160.1.104.26'),
       ...pair('safari', 'dev', '259 (27.0)'), row('helium', 'beta', '2'),
-      ...pair('firefox', 'nightly', '1'), ...pair('ladybird', 'release', '3'),
-      ...pair('blood', 'release', '4', { runner: 'macos-26' })
+      row('helium', 'beta', '2', { runner: 'macos-26' }),
+      ...pair('firefox', 'nightly', '1'), ...pair('ladybird', 'release', '3')
     ]
   };
   const latest = {
@@ -329,8 +304,7 @@ test('only new versions and missing trials request a macOS runner', async () => 
     brave: ['nightly', '1.104.26'],
     safari: ['dev', '259'],
     helium: ['beta', '2'],
-    firefox: ['nightly', '2'],
-    blood: ['release', '4']
+    firefox: ['nightly', '2']
   };
   const lookup = async browser => {
     if (!latest[browser]) throw new Error('offline');
@@ -339,7 +313,7 @@ test('only new versions and missing trials request a macOS runner', async () => 
   };
   const { include, reused } = await planTrials(report, lookup);
   assert.deepEqual(include.map(({ browser, trial }) => `${browser}-${trial}`),
-    ['blood-1', 'firefox-1', 'ladybird-1', 'blood-2', 'firefox-2', 'helium-2', 'ladybird-2']);
+    ['firefox-1', 'ladybird-1', 'firefox-2', 'helium-2', 'ladybird-2']);
   assert.deepEqual(reused.map(({ name }) => name),
     ['ardia-1.json', 'ardia-2.json', 'brave-1.json', 'brave-2.json', 'helium-1.json', 'safari-1.json', 'safari-2.json']);
   assert.equal((await planTrials(undefined, lookup)).include.length, DEFAULT_BROWSERS.length * 2);
@@ -352,7 +326,7 @@ test('published versions are read from each source and never guessed', async () 
     ['brave', '1.104.26\n', '1.104.26'],
     ['firefox', '{"FIREFOX_NIGHTLY": "164.0a1"}', '164.0a1'],
     ['safari', '<p class="a">Release</p>\n <p class="b">259</p>', '259'],
-    ['blood', '{"tag_name":"v0.1.1"}', '0.1.1']
+    ['helium', '{"tag_name":"0.23.4.1"}', '0.23.4.1']
   ]) {
     assert.equal((await latestBuild(browser, async () => page)).version, version);
     await assert.rejects(latestBuild(browser, async () => '{"tag_name":""}'), /No published version/);
@@ -364,7 +338,7 @@ test('publishing fills only missing browsers from their newest usable report', (
   const report = (...names) => ({
     all_tests: names.map(browser => ({ browser, reportedVersion: '1', testResults: { ok: true } }))
   });
-  const current = report('brave', 'firefox', 'ardia', 'blood', 'safari');
+  const current = report('brave', 'firefox', 'ardia', 'safari');
   const recent = report('firefox', 'helium', 'helium', 'ladybird');
   recent.all_tests[3].testResults = {};
   const older = report('helium', 'ladybird');

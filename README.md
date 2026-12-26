@@ -1,6 +1,6 @@
 # More Privacy Tests
 
-This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares Ardia, Blood Browser, Brave, Firefox, Helium, Ladybird and Safari on macOS. All use standard windows except Blood Browser, which is headless. Each browser uses the first available channel in this order — nightly, dev, beta, release. See the [runner instructions](scripts/README.md).
+This fork of [PrivacyTests](https://github.com/privacytests/privacytests) compares Ardia, Brave, Firefox, Helium, Ladybird and Safari in standard macOS windows. Each browser uses the first available channel in this order — nightly, dev, beta, release. See the [runner instructions](scripts/README.md).
 
 ## ⚠️ WARNING ⚠️ ##
 
@@ -37,6 +37,6 @@ The HTTP/3 preflight checks run on Ubuntu 24.04. Each newly tested browser runs 
 
 If the only failures are desktop trials that never received a hosted runner, GitHub Actions retries the failed jobs up to twice. A newer main run supersedes pending retries.
 
-All seven browsers stay visible. For each browser with no completed trial, publishing searches earlier main reports newest first, including reports from partially failed runs. The Tested row shows each browser's test date. If any browser has no usable history, deployment stops and the existing site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
+All six browsers stay visible. For each browser with no completed trial, publishing searches earlier main reports newest first, including reports from partially failed runs. The Tested row shows each browser's test date. Saved results of browsers that are no longer compared are ignored. If any browser has no usable history, deployment stops and the existing site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
 
-The header that stays on screen shows each browser's name, channel, and passed and failed counts. The rows below it show the version, the release and test dates in UTC, and the total scored. An ≈ marks an estimate from the downloaded installer's Last-Modified header when the publisher provides no release date. Publishing checks version-specific GitHub releases for Ardia, Blood Browser, Brave, Helium and Ladybird when publisher metadata is missing, including for recovered results. If a date is still unavailable, the existing site stays online.
+The header that stays on screen shows each browser's name, channel, and passed and failed counts. The rows below it show the version, the release and test dates in UTC, and the total scored. An ≈ marks an estimate from the downloaded installer's Last-Modified header when the publisher provides no release date. Publishing checks version-specific GitHub releases for Ardia, Brave, Helium and Ladybird when publisher metadata is missing, including for recovered results. If a date is still unavailable, the existing site stays online.

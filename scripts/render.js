@@ -502,12 +502,13 @@ const contentPage = ({ results, title, basename, canonicalUrl, previewImageUrl, 
 // Reads in a file and parses it to a JSON object.
 const readDesktopResults = file => {
   const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // Saved reports can include browsers that are no longer compared.
+  results.all_tests = results.all_tests?.filter(test => Object.hasOwn(macOSdefaultBrowserSettings, test.browser));
   for (const test of results.all_tests || []) {
     if (!test.channel && test.nightly === true) test.channel = test.browser === 'safari' ? 'dev' : 'nightly';
   }
   if (results.platform !== 'Desktop' || !results.all_tests?.length ||
       results.all_tests.some(test => test.incognito || test.tor ||
-        !Object.hasOwn(macOSdefaultBrowserSettings, test.browser) ||
         !buildsFor(test.browser).some(build => build.channel === test.channel))) {
     throw new Error(`Expected normal-window desktop results in ${file}`);
   }
