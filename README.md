@@ -35,7 +35,7 @@ Or set `WEBSITE_DIR` to that checkout. Running tests only requires this reposito
 
 The HTTP/3 preflight checks run on Ubuntu 24.04. Each newly tested browser runs twice on independent Apple Silicon (ARM64) runners using macOS 27 (GitHub’s `xcode-27` label). The two trials support fingerprint consistency checks. It groups completed trials by browser and channel, then deploys [the report](https://realanthony0001.github.io/moreprivacytests/) and [raw JSON](https://realanthony0001.github.io/moreprivacytests/desktop.json) to GitHub Pages.
 
-If the only failures are desktop trials that never received a hosted runner, GitHub Actions retries the failed jobs up to twice. A newer main run supersedes pending retries.
+If the only failures are desktop trials that never received a hosted runner, and any report step that lacked their results, GitHub Actions retries the failed jobs up to twice. A newer main run supersedes pending retries.
 
 All six browsers stay visible. For each browser with no completed trial, publishing searches earlier main reports newest first, including reports from partially failed runs. The Tested row shows each browser's test date. Saved results of browsers that are no longer compared are ignored. If any browser has no usable history, deployment stops and the existing site stays online. Extension comparisons and individual browser runs are manual and do not deploy.
 
