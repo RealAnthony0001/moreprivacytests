@@ -64,11 +64,14 @@ const deepCopy = (json) => JSON.parse(JSON.stringify(json));
 const htmlTable = ({ headers, body, className }) => {
   const elements = [];
   elements.push(`<table class="${className}">`);
+  if (headers) {
+    elements.push(`<colgroup><col class="label-column"><col class="browser-column" span="${headers.length - 1}"></colgroup>`);
+  }
   elements.push('<tbody>');
   elements.push('<tr>');
   if (headers) {
     for (const header of headers) {
-      elements.push(`<th class="table-header">${header}</th>`);
+      elements.push(`<th class="table-header" scope="col">${header}</th>`);
     }
   }
   elements.push('</tr>');
@@ -80,7 +83,7 @@ const htmlTable = ({ headers, body, className }) => {
         const description = (item.description ?? '').replaceAll(/\s+/g, ' ').trim();
         className = firstSubheading ? 'first subheading' : 'subheading';
         elements.push(`
-        <th colspan="8" class="${className} tooltipParent">
+        <th colspan="${headers.length}" class="${className} tooltipParent">
           <div>
             <span class="subheading-title">${escapeHtml(item.subheading)}</span>
             <span class="tagline">${item.tagline}</span>
@@ -121,6 +124,11 @@ const tooltipScript = `
     if (overflowX > 0) {
       tooltip.style.transform="translate(" + (-overflowX) +"px, -12px)";
     }
+    // A section title stays on screen while its cell scrolls off to the left.
+    if (tooltip.parentElement.classList.contains("subheading")) {
+      const cellLeft = tooltip.parentElement.getClientRects()[0].left;
+      tooltip.style.transform="translate(" + Math.max(0, -cellLeft) +"px, -12px)";
+    }
     visibleTooltip = tooltip;
   }
   document.addEventListener("mousedown", e => {
@@ -142,60 +150,59 @@ const tooltipScript = `
   //document.addEventListener("scroll", hide);
 `;
 
+// Both Safari trials in run 50518387526 used Apple's SafariTechPreview259
+// package before the runner recorded the release number.
+const displayVersion = ({ browser, channel, reportedVersion, timeStarted }) =>
+  browser === 'safari' && channel === 'dev' && reportedVersion === '27.0' &&
+      ['2026-12-19T17:53:04.259Z', '2026-12-19T17:39:29.514Z'].includes(timeStarted)
+    ? '259 (27.0)'
+    : reportedVersion;
+
 // Takes the results for tests on a specific browser,
-// and returns an HTML fragment that will serve as
-// the header for the column showing thoses tests.
-const resultsToDescription = ({
-  browser, channel,
-  reportedVersion, timeStarted, buildDate,
-  os, os_version,
-  prefs, extension, showTestDate = true
-}) => {
-  const browserFinal = browser;
-  const label = macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
+// and returns an HTML fragment that identifies the browser
+// in the header of its column.
+const resultsToDescription = ({ browser, channel, prefs, extension }) => {
   const preview = browser === 'safari' && channel === 'dev';
-  // Both Safari trials in run 50518387526 used Apple's SafariTechPreview259
-  // package before the runner recorded the release number.
-  if (preview && reportedVersion === '27.0' &&
-      ['2026-12-19T17:53:04.259Z', '2026-12-19T17:39:29.514Z'].includes(timeStarted)) {
-    reportedVersion = '259 (27.0)';
-  }
+  const label = preview
+    ? 'Technology Preview'
+    : macOSdefaultBrowserSettings[browser]?.builds?.[channel]?.label ?? channel;
   const icon = preview || channel === 'nightly' ? nightlyIconNames[browser] ?? browser : browser;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(buildDate?.date) ? buildDate.date : null;
-  const labelDate = buildDate?.source === 'publisher' ? 'Release date' : 'Estimated release date from installer Last-Modified';
-  const dateLine = date
-    ? `<br><small>Released</small> <time class="build-date" datetime="${date}" title="${labelDate} (UTC)">${buildDate.source === 'publisher' ? '' : '≈ '}${date}</time>`
-    : '';
-  const tested = process.env.PAGES_REPORT && showTestDate && /^\d{4}-\d{2}-\d{2}T/.test(timeStarted)
-    ? `<br><small>Tested ${timeStarted.slice(0, 10)}</small>`
-    : '';
   let finalText = `
-  <span>
-    <img class="browser-logo-image" alt="${browserFinal} logo" src="${browserLogoDataUri(icon)}" width="32" height="32"><br>
-    ${browserFinal}<br>${preview ? 'Technology Preview' : label || ''}<br>
-    <span class="browser-version">${escapeHtml(reportedVersion || '???')}</span>${dateLine}${tested}
-  </span>`;
+  <img class="browser-logo-image" alt="" src="${browserLogoDataUri(icon)}" width="28" height="28">
+  <span class="browser-name">${browser}</span>
+  <span class="browser-channel">${label || ''}</span>`;
   if (prefs) {
     for (const key of Object.keys(prefs).sort()) {
       if (key !== 'extensions.torlauncher.prompt_at_startup') {
-        finalText += `<br>${key}: ${prefs[key]}`;
+        finalText += `<span class="browser-channel">${key}: ${prefs[key]}</span>`;
       }
     }
   }
   if (extension) {
     const { shortName, version, logoDataUri } = extensionDisplayInfoSync(extension);
-    // One blank line between the Chrome version and the extension icon.
-    finalText += '<br>';
+    finalText += '<span class="extension">';
     if (logoDataUri) {
-      finalText += `<br><img class="browser-logo-image" alt="${escapeHtml(shortName)} logo" src="${logoDataUri}" width="32" height="32">`;
+      finalText += `<img class="browser-logo-image" alt="" src="${logoDataUri}" width="28" height="28">`;
     }
-    finalText += `<br>${escapeHtml(shortName)}`;
+    finalText += `<span class="browser-name">${escapeHtml(shortName)}</span>`;
     if (version) {
-      finalText += `<br>${escapeHtml(version)}`;
+      finalText += `<span class="browser-channel">${escapeHtml(version)}</span>`;
     }
+    finalText += '</span>';
   }
   return finalText;
 };
+
+// Returns the build's release date as HTML, or an empty string if unknown.
+const releaseDate = ({ buildDate }) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(buildDate?.date)) return '';
+  const estimated = buildDate.source !== 'publisher';
+  const label = estimated ? 'Estimated release date from installer Last-Modified' : 'Release date';
+  return `${estimated ? '<span aria-hidden="true">≈&nbsp;</span><span class="visually-hidden">Estimated </span>' : ''}<time class="build-date" datetime="${buildDate.date}" title="${label} (UTC)">${buildDate.date}</time>`;
+};
+
+const testDate = ({ timeStarted }) =>
+  process.env.PAGES_REPORT && /^\d{4}-\d{2}-\d{2}T/.test(timeStarted) ? timeStarted.slice(0, 10) : '';
 
 const allHaveValue = (x, value) => {
   return Array.isArray(x) ? x.every(item => item === value) : x === value;
@@ -338,15 +345,23 @@ const resultsSection = ({ bestResults, counts, category, tooltipFunction }) => {
 const change = (current, previous) => {
   if (previous === undefined) return '';
   const delta = current - previous;
-  return `<span class="count-change">(${delta > 0 ? '+' : ''}${delta})</span>`;
+  return ` <span class="count-change">(${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)})</span>`;
 };
 
 const resultCounts = ({ passed, failed }, previous) => `
   <span class="result-counts">
     <span title="Passed"><img class="good" alt="Passed" src=""> ${passed}${change(passed, previous?.passed)}</span>
     <span title="Failed"><img class="bad" alt="Failed" src=""> ${failed}${change(failed, previous?.failed)}</span>
-    <span title="Total scored (passed + failed)"><span aria-hidden="true">Σ</span><span class="count-label">Total scored</span> ${passed + failed}${change(passed + failed, previous && previous.passed + previous.failed)}</span>
   </span>`;
+
+// Rows of details about each column, shown below the sticky header.
+// Rows without any values are left out.
+const detailRows = (rows) => rows
+  .filter(([, values]) => values.some(Boolean))
+  .map(([name, values]) => [
+    `<th class="detail" scope="row">${name}</th>`,
+    ...values.map(value => `<td class="detail">${value}</td>`)
+  ]);
 
 const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, extensions, previousCounts) => {
   const bestResults = results
@@ -354,7 +369,7 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
     //  .filter(m => m["testResults"]["supercookies"])
     .sort((m1, m2) => m1.browser ? m1.browser.localeCompare(m2.browser) : -1);
   const counts = bestResults.map(() => ({ passed: 0, failed: 0 }));
-  const headers = bestResults.map(resultsToDescription);
+  const headers = bestResults.map(result => resultsToDescription(result));
   headers.unshift(`<h1 class="title">${title}</h1><span class="subtitle">${subtitle}</span>`);
   let body = [];
   if (bestResults.length === 0) {
@@ -382,13 +397,23 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
     }
   }
   const byBrowser = new Map();
+  const totals = [];
   counts.forEach((count, index) => {
     const { browser, channel } = bestResults[index];
     const key = `${browser}/${channel}`;
-    headers[index + 1] += resultCounts(count, previousCounts?.get(key));
+    const previous = previousCounts?.get(key);
+    headers[index + 1] += resultCounts(count, previous);
+    totals.push((count.passed + count.failed) +
+      change(count.passed + count.failed, previous && previous.passed + previous.failed));
     byBrowser.set(key, count);
   });
-  return { headers, body, byBrowser };
+  const details = detailRows([
+    [extensions ? 'Browser version' : 'Version', bestResults.map(result => escapeHtml(displayVersion(result) || '???'))],
+    ['Released', bestResults.map(releaseDate)],
+    ['Tested', bestResults.map(testDate)],
+    ['Total scored', totals]
+  ]);
+  return { headers, body: [...details, ...body], byBrowser };
 };
 
 // Create the title HTML for a results table.
@@ -412,12 +437,19 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   }
   const { headers, body } = table(results, previousCounts);
   const comparison = previousCounts
-    ? `<div class="comparison-note">Changes in parentheses are relative to the <a href="https://github.com/RealAnthony0001/moreprivacytests/actions/runs/${escapeHtml(process.env.PREVIOUS_RUN)}">previous run</a> on the same browser channel. Totals can change with test coverage.</div>`
+    ? `<div>(±n) Change since <a href="https://github.com/RealAnthony0001/moreprivacytests/actions/runs/${escapeHtml(process.env.PREVIOUS_RUN)}">previous run</a></div>`
     : '';
+  const estimated = results.all_tests.some(test => releaseDate(test).includes('≈'))
+    ? '<div>≈ Estimated date</div>'
+    : '';
+  const notes = [
+    comparison && 'Changes compare the same browser channel, and totals can change with test coverage.',
+    estimated && 'Estimated release dates come from the installer’s Last-Modified header.'
+  ].filter(Boolean).join(' ');
   const issueNumberPath = path.join(__dirname, 'issue-number');
   const issueNumberExists = fs.existsSync(issueNumberPath);
   const issueNumber = issueNumberExists ? fs.readFileSync(issueNumberPath).toString().trim() : undefined;
-  const leftHeaderText = process.env.GITHUB_RUN_NUMBER
+  const runText = process.env.GITHUB_RUN_NUMBER
     ? `Run ${process.env.GITHUB_RUN_NUMBER}`
     : issueNumber ? `No. ${issueNumber}` : '';
   const missing = Object.keys(macOSdefaultBrowserSettings)
@@ -428,21 +460,17 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   console.log(results.platform);
   return `
     <div class="banner" id="issueBanner">
-      <div class="left-heading">${leftHeaderText}</div>
-      <div class="middle-heading">Open-source tests of web browser privacy.</div>
-      <div class="right-heading">Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
+      <div>Open-source tests of web browser privacy</div>
+      <div>${runText ? `${runText} · ` : ''}Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
     </div>
     ${coverage}
     <div class="banner" id="legend">
-      <div id="key">
-        <div><img class="marker good" alt="Passed" src=""> = Passed privacy test</div>
-        <div><img class="marker bad" alt="Failed" src=""> = Failed privacy test</div>
-        <div><img class="marker na" alt="Unsupported" src=""> = No such feature</div>
-      </div>
+      <div><img class="marker good" alt="" src=""> Passed</div>
+      <div><img class="marker bad" alt="" src=""> Failed</div>
+      <div><img class="marker na" alt="" src=""> No such feature</div>
+      ${estimated}
       ${comparison}
-      <div class="banner" id="instructions">
-        <div><span class="click-anywhere">(Click anywhere for more info.)</span></div>
-      </div>
+      <div id="instructions">Select any result for details</div>
     </div>` +
     htmlTable({
       headers,
@@ -453,6 +481,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
          Source version: <a href="https://github.com/RealAnthony0001/moreprivacytests/tree/${results.git}"
     >${results.git.slice(0, 8)}</a>.
     Raw data in <a href="${jsonFilename}">JSON</a>. Independent results based on <a href="https://github.com/privacytests/privacytests">PrivacyTests</a>.
+    ${notes}
     </p>` + `<script type="module">${tooltipScript}</script>`;
 };
 
@@ -554,13 +583,17 @@ const scoreDeviceFingerprintingConsistency = (results) => {
   return results;
 };
 
+// Trials with the same key tested the same browser build and configuration.
+const trialKey = (test) =>
+  JSON.stringify([resultsToDescription(test), displayVersion(test)]);
+
 // Finds any repeated trials of tests and aggregate the results
 // for a simpler rendering.
 const aggregateRepeatedTrials = (results) => {
   const aggregatedResults = new Map();
   for (const test of results.all_tests) {
     if (test && test.testResults) {
-      const key = resultsToDescription({ ...test, buildDate: undefined, showTestDate: false });
+      const key = trialKey(test);
       // console.log(key);
       if (aggregatedResults.has(key)) {
         const existing = aggregatedResults.get(key);
@@ -684,4 +717,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { resultsToDescription, aggregateRepeatedTrials, render, contentPage, readDesktopResults };
+module.exports = { releaseDate, aggregateRepeatedTrials, render, contentPage, readDesktopResults };

@@ -2,7 +2,7 @@
   --table-header-bg: white;
   --row-alt-bg: #eee;
   --row-bg: white;
-  --muted: gray;
+  --muted: #666;
   --heading: #222;
   --date: rgb(70, 70, 70);
   --border: lightgray;
@@ -17,72 +17,116 @@
 
 table.comparison-table {
   border-collapse:collapse;
-  margin-top: 10px;
   position: relative;
-  margin: 10px 10px;
+  margin: 0 10px 10px;
+  /* Equal browser columns that grow with the page but never shrink below their col width. */
+  table-layout: fixed;
+  width: calc(100% - 20px);
+}
+.wrapper {
+  width: 100%;
+  max-width: 1120px;
+}
+.label-column {
+  width: 158px;
+}
+.browser-column {
+  width: 108px;
 }
 table.comparison-table tr th.table-header {
   background-color: var(--table-header-bg);
   text-align: center;
-  word-break: break-all;  
+  overflow-wrap: break-word;
   vertical-align: top;
   top: 0px;
   font-size: 12px;
   font-weight: normal;
-  table-layout: fixed;
-  width: 120px;
+  line-height: 14px;
   position: sticky;
   position: -webkit-sticky;
-  padding: 10px 0px;
-  text-transform: capitalize;
-  z-index: 1;
+  padding: 8px 0;
+  /* Collapsed borders do not follow sticky cells. */
+  box-shadow: inset 0 -1px var(--border);
+  z-index: 2;
 }
 table.comparison-table .subtitle {
-  text-align: left;
-  text-transform: lowercase;
-  font-size: 14px;
-  padding-top: 10px;
-  line-height: 22px;
-  color: var(--muted)
+  display: block;
+  padding-top: 4px;
+  color: var(--muted);
 }
 table.comparison-table tr th.table-header:not(:first-child) {
   white-space: nowrap;
 }
-.browser-version {
+.browser-name,
+.browser-channel,
+.extension {
+  display: block;
+}
+.browser-name {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--heading);
+  text-transform: capitalize;
+}
+.browser-channel {
+  font-size: 11px;
+  color: var(--date);
+  text-transform: capitalize;
+}
+.extension {
+  margin-top: 8px;
+}
+.extension > * {
   text-transform: none;
-  font-variant-numeric: tabular-nums;
-  padding-inline: 5px;
 }
 .result-counts {
   display: flex;
   justify-content: center;
-  gap: 7px;
+  gap: 14px;
   margin-top: 6px;
-  padding-inline: 5px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
 .result-counts > span {
   display: inline-grid;
   grid-template-columns: auto auto;
   align-items: center;
-  column-gap: 3px;
+  align-content: start;
+  column-gap: 4px;
 }
 .count-change {
-  grid-column: 1 / -1;
   font-size: 11px;
   font-weight: normal;
+  line-height: 14px;
   color: var(--date);
 }
-.comparison-note {
-  text-align: center;
-  flex-basis: 100%;
-  order: 1;
+.result-counts .count-change {
+  grid-column: 1 / -1;
+}
+table.comparison-table tr:nth-child(n) .detail {
+  height: 20px;
+  padding-block: 0;
+  background-color: var(--table-header-bg);
+  color: var(--date);
+  font-size: 12px;
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+table.comparison-table tr th.detail {
+  position: sticky;
+  z-index: 1;
+}
+table.comparison-table tr:nth-child(n):nth-child(2) .detail {
+  padding-top: 6px;
 }
 .result-counts img {
   width: 11px;
 }
-.count-label {
+.visually-hidden {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -90,7 +134,9 @@ table.comparison-table tr th.table-header:not(:first-child) {
   overflow: hidden;
 }
 table.comparison-table tr:first-child th:first-child {
-  z-index: 2;
+  z-index: 3;
+  padding-left: 8px;
+  text-align: left;
 }
 table.comparison-table tr:nth-child(2n+1) td {
   background-color: var(--row-alt-bg);
@@ -99,8 +145,6 @@ table.comparison-table tr:nth-child(2n) td {
   background-color: var(--row-bg);
 }
 table.comparison-table tr td {
-  min-width: 49px;
-  max-width: 49px;
   height: 26px;
   padding: 0px;
   text-align: center;
@@ -126,7 +170,7 @@ table.comparison-table .subheading .tagline {
   padding: 8px 0px;
 }
 table.comparison-table .first.subheading {
-  padding-top: 10px;
+  padding-top: 24px;
 }
 .good, .bad, .na, .test-failed {
   font-size: 16px;
@@ -158,23 +202,32 @@ table.comparison-table tr td:first-child,th:first-child {
   text-align: left;
   left: 0px;
   padding-left: 8px;
-/*  position: sticky;
-  position: -webkit-sticky;*/
+}
+/* Keep test names and section titles on screen while scrolling sideways. */
+table.comparison-table tr td:first-child {
+  position: sticky;
+  z-index: 1;
+}
+/* A sticky cell traps its tooltip, so raise the cell while the tooltip is open. */
+table.comparison-table tr td:first-child:has(> .tooltipText[style*="block"]) {
+  z-index: 4;
+}
+table.comparison-table .subheading > div {
+  position: sticky;
+  left: 8px;
+  width: max-content;
+  max-width: calc(100vw - 36px);
 }
 table.comparison-table tr td:first-child {
-  max-width: 150px;
-  min-width: 150px;
   /* Prefer breaks between words; only split inside a token if it alone overflows. */
   overflow-wrap: break-word;
  /* font-size: 16px;*/
 }
 table.comparison-table .title {
-  padding-left: 8px;
-}
-table.comparison-table .table-title {
-  word-break: normal;
-  font-size: 22px;
-  text-align: left;
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  line-height: 22px;
 }
 table.comparison-table .date {
   text-align: center;
@@ -187,12 +240,17 @@ table.comparison-table .date {
   flex-direction: row;
   display: flex;
 }
+.wrapper > .header {
+  padding-inline: 18px;
+}
 #issueBanner {
-  padding: 2px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding: 8px 18px 0;
   font-size: 12px;
   line-height: 16px;
   color: var(--date);
-  border-bottom: 1px solid var(--border);
 }
 #navBanner {
   font-weight: bold;
@@ -223,49 +281,30 @@ table.comparison-table .date {
   opacity: 100%;
 }
 #issueBanner + [role="status"] {
-  margin: 2px 12px 0;
+  margin: 2px 18px 0;
   font-size: 12px;
 }
 #legend {
   flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: 2px 20px;
-  padding: 4px 10px;
+  gap: 2px 18px;
+  padding: 6px 18px 8px;
   font-size: 12px;
   line-height: 16px;
   border-bottom: 1px solid var(--border);
-}
-#key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 18px;
 }
 #legend .marker {
   display: inline-block;
   vertical-align: middle;
 }
 #instructions {
-  padding: 0;
+  margin-left: auto;
   color: var(--date);
 }
 .dataPoint {
   display: inline-block;
   padding: 6px 0px;
   vertical-align: middle;
-}
-.left-heading {
-  text-align: start;
-  width: 25%;
-}
-.middle-heading {
-  text-align: center;
-  width: 50%;
-}
-.right-heading {
-  text-align: end;
-  width: 25%
 }
 .tooltipParent {
   cursor: pointer;
@@ -287,12 +326,13 @@ table.comparison-table .date {
   display: none;
   white-space: pre-wrap;
   width: max-content;
-  z-index: 1;
+  z-index: 4;
 }
 .browser-logo-image {
   border-radius: 6px;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
 }
 
 /* The results page sets this highlight from script as an inline color. */
@@ -324,9 +364,7 @@ table.comparison-table .date {
 }
 
 .build-date {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: normal;
+  white-space: nowrap;
 }
 
 /* Keep report controls on screen when the comparison table is wider. */
@@ -342,17 +380,23 @@ table.comparison-table .date {
 }
 
 @media (max-width: 600px) {
-  #issueBanner {
-    flex-wrap: wrap;
+  .label-column {
+    width: 124px;
   }
-  .left-heading, .right-heading {
-    width: 50%;
+  .browser-column {
+    width: 102px;
   }
-  .middle-heading {
-    order: 1;
-    width: 100%;
+  table.comparison-table .title {
+    font-size: 16px;
+    line-height: 20px;
   }
-  #legend, #key {
-    column-gap: 10px;
+  table.comparison-table tr td:first-child {
+    font-size: 13px;
+  }
+  #legend {
+    column-gap: 14px;
+  }
+  #instructions {
+    margin-left: 0;
   }
 }
