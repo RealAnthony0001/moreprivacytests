@@ -35,7 +35,7 @@ table.comparison-table tr th.table-header {
   position: -webkit-sticky;
   padding: 10px 0px;
   text-transform: capitalize;
-  z-index: 1;
+  z-index: 2;
 }
 table.comparison-table .subtitle {
   text-align: left;
@@ -90,7 +90,7 @@ table.comparison-table tr th.table-header:not(:first-child) {
   overflow: hidden;
 }
 table.comparison-table tr:first-child th:first-child {
-  z-index: 2;
+  z-index: 3;
 }
 table.comparison-table tr:nth-child(2n+1) td {
   background-color: var(--row-alt-bg);
@@ -158,8 +158,21 @@ table.comparison-table tr td:first-child,th:first-child {
   text-align: left;
   left: 0px;
   padding-left: 8px;
-/*  position: sticky;
-  position: -webkit-sticky;*/
+}
+/* Keep test names and section titles on screen while scrolling sideways. */
+table.comparison-table tr td:first-child {
+  position: sticky;
+  z-index: 1;
+}
+/* A sticky cell traps its tooltip, so raise the cell while the tooltip is open. */
+table.comparison-table tr td:first-child:has(> .tooltipText[style*="block"]) {
+  z-index: 4;
+}
+table.comparison-table .subheading > div {
+  position: sticky;
+  left: 8px;
+  width: max-content;
+  max-width: calc(100vw - 36px);
 }
 table.comparison-table tr td:first-child {
   max-width: 150px;
@@ -287,7 +300,7 @@ table.comparison-table .date {
   display: none;
   white-space: pre-wrap;
   width: max-content;
-  z-index: 1;
+  z-index: 4;
 }
 .browser-logo-image {
   border-radius: 6px;

@@ -121,6 +121,11 @@ const tooltipScript = `
     if (overflowX > 0) {
       tooltip.style.transform="translate(" + (-overflowX) +"px, -12px)";
     }
+    // A section title stays on screen while its cell scrolls off to the left.
+    if (tooltip.parentElement.classList.contains("subheading")) {
+      const cellLeft = tooltip.parentElement.getClientRects()[0].left;
+      tooltip.style.transform="translate(" + Math.max(0, -cellLeft) +"px, -12px)";
+    }
     visibleTooltip = tooltip;
   }
   document.addEventListener("mousedown", e => {
