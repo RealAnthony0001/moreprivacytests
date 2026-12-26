@@ -85,7 +85,9 @@ test('a verified Blood Browser binary becomes a versioned app bundle', async t =
   await bundleBinary('#!/bin/sh\necho blood-browser 1.2.3\n', app, 'blood-browser');
   const browser = new DesktopBrowser({ browser: 'blood', appDir });
   assert.equal(browser._path, path.join(app, 'Contents/MacOS/blood-browser'));
-  assert.equal(await browser.version(), '1.2.3');
+  // Read the file directly because these tests also run on Linux.
+  assert.match(fs.readFileSync(path.join(app, 'Contents/Info.plist'), 'utf8'),
+    /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/);
 });
 
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
