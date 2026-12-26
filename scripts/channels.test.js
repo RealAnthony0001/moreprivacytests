@@ -244,6 +244,26 @@ test('cookie read timeout repeats both pages once in a new session', async () =>
   assert.deepEqual(calls, []);
 });
 
+test('cross-session tests repeat once from the start in a new session', async () => {
+  const { runSessionProbe } = require('./session-test');
+  const calls = [];
+  const session = { browser: { kill: () => calls.push('kill'), launch: clean => calls.push(clean) } };
+  const reset = () => calls.push('reset');
+  const timeout = Object.assign(new Error('timeout'), { code: 'EVENT_TIMEOUT' });
+  let runs = 0;
+  assert.equal(await runSessionProbe(session, async () => {
+    if (++runs === 1) throw timeout;
+    return 'complete';
+  }, reset), 'complete');
+  assert.deepEqual(calls, ['kill', 'reset', false]);
+  calls.length = 0;
+  await assert.rejects(runSessionProbe(session, async () => { throw timeout; }, reset), timeout);
+  assert.deepEqual(calls, ['kill', 'reset', false]);
+  calls.length = 0;
+  await assert.rejects(runSessionProbe(session, async () => { throw new Error('other'); }, reset), /other/);
+  assert.deepEqual(calls, []);
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { resultsToDescription, aggregateRepeatedTrials } = require('./render');
