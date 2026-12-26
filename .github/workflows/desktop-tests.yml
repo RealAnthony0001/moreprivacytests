@@ -43,19 +43,55 @@ jobs:
   preflight:
     uses: ./.github/workflows/preflight.yml
 
+  # Compare versions here so that unchanged browsers never wait for a macOS runner.
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci
+        working-directory: scripts
+      - name: Find previous desktop report
+        if: ${{ !inputs.force }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/previous-report.sh "$GITHUB_RUN_ID"
+      - name: Select browsers with new versions or missing trials
+        id: plan
+        working-directory: scripts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node plan-trials.js --out-dir=../reused ${{ inputs.force && '--force' || '' }}
+      - name: Upload reused trials
+        uses: actions/upload-artifact@v6
+        with:
+          name: reused-results
+          path: reused
+          if-no-files-found: ignore
+
   desktop-tests:
     permissions:
       contents: read
       actions: read
-    needs: [checks, preflight]
+    needs: [checks, preflight, plan]
+    if: needs.plan.outputs.count != '0'
     strategy:
       fail-fast: false
       # Stagger requests because hosted macOS runners can time out before pickup.
       max-parallel: 4
-      matrix:
-        browser: [ardia, blood, brave, firefox, helium, ladybird, safari]
-        # Two independent runners are needed for fingerprint consistency checks.
-        trial: [1, 2]
+      # Two independent runners per browser are needed for fingerprint consistency checks.
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: xcode-27
     defaults:
       run:
@@ -110,8 +146,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: [desktop-tests, checks, preflight]
-    if: ${{ !cancelled() && needs.desktop-tests.result != 'cancelled' && needs.checks.result == 'success' && needs.preflight.result == 'success' }}
+    needs: [desktop-tests, checks, preflight, plan]
+    if: ${{ !cancelled() && needs.desktop-tests.result != 'cancelled' && needs.checks.result == 'success' && needs.preflight.result == 'success' && needs.plan.result == 'success' }}
     uses: ./.github/workflows/render-results.yml
     with:
       artifact-name: rendered-pages

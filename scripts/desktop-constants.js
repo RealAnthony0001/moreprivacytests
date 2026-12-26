@@ -13,7 +13,12 @@ const macOSdefaultBrowserSettings = {
     useOpen: true,
     postLaunchDelay: 5000,
     builds: {
-      nightly: { name: 'Ardia Nightly', url: 'https://ardia.dev/nightly' },
+      nightly: {
+        name: 'Ardia Nightly',
+        url: 'https://ardia.dev/nightly',
+        // The rolling release names its current version only in its notes.
+        latest: { url: 'https://api.github.com/repos/ardia-browser/ardia/releases/tags/nightly', pattern: /\bNow (\d[\w.-]*?)[:.]? / }
+      },
       release: { name: 'Ardia', repo: 'ardia-browser/ardia' }
     }
   },
@@ -28,7 +33,11 @@ const macOSdefaultBrowserSettings = {
     usePkill: true,
     basedOn: 'chromium',
     builds: {
-      nightly: { name: 'Brave Browser Nightly', url: brave('nightly') },
+      nightly: {
+        name: 'Brave Browser Nightly',
+        url: brave('nightly'),
+        latest: { url: 'https://versions.brave.com/latest/nightly-macos-arm64.version', pattern: /^(\d+\.\d+\.\d+)\s*$/ }
+      },
       dev: { name: 'Brave Browser Dev', url: brave('dev') },
       beta: { name: 'Brave Browser Beta', url: brave('beta') },
       release: { name: 'Brave Browser', url: brave('release') }
@@ -40,7 +49,11 @@ const macOSdefaultBrowserSettings = {
     env: { MOZ_DISABLE_AUTO_SAFE_MODE: '1', MOZ_CRASHREPORTER_DISABLE: '1' },
     postLaunchDelay: 5000,
     builds: {
-      nightly: { name: 'Firefox Nightly', url: firefox('firefox-nightly') },
+      nightly: {
+        name: 'Firefox Nightly',
+        url: firefox('firefox-nightly'),
+        latest: { url: 'https://product-details.mozilla.org/1.0/firefox_versions.json', pattern: /"FIREFOX_NIGHTLY":\s*"([^"]+)"/ }
+      },
       dev: { name: 'Firefox Developer Edition', url: firefox('firefox-devedition') },
       beta: { name: 'Firefox Beta', url: firefox('firefox-beta') },
       release: { name: 'Firefox', url: firefox('firefox') }
@@ -71,7 +84,11 @@ const macOSdefaultBrowserSettings = {
     useOpen: true,
     basedOn: 'safari',
     builds: {
-      dev: { name: 'Safari Technology Preview', page: 'https://developer.apple.com/safari/resources/' },
+      dev: {
+        name: 'Safari Technology Preview',
+        page: 'https://developer.apple.com/safari/resources/',
+        latest: { url: 'https://developer.apple.com/safari/resources/', pattern: />Release<\/p>\s*<p[^>]*>\s*(\d+)\s*</ }
+      },
       release: { name: 'Safari', system: true }
     }
   }
