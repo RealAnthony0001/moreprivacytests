@@ -183,6 +183,7 @@ const enableInstalledExtension = async ({ userDataDir, extensionId }) => {
 };
 
 module.exports = {
+  connectDevTools,
   waitForDevToolsEndpoint,
   validateExtensionId,
   writeExternalExtension,

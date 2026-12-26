@@ -90,6 +90,25 @@ test('a verified Blood Browser binary becomes a versioned app bundle', async t =
     /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/);
 });
 
+test('Blood Browser pages reload only when they stay empty', async () => {
+  const { recoverStalledPages } = require('./blood-pages');
+  // Empty string: the page has a document. The last three errors end the watch.
+  const run = async (states) => {
+    const loaded = [];
+    await recoverStalledPages({
+      send: async (method, { url }) => {
+        if (method === 'Page.navigate') return loaded.push(url);
+        if (!states.length) throw new Error('closed');
+        return { result: { value: states.shift() } };
+      }
+    }, 'session', () => {});
+    return loaded;
+  };
+  assert.deepEqual(await run(['', 'a', 'a', '', 'a', 'b', 'b', '']), []);
+  assert.deepEqual(await run(['a', 'a', 'a', '', 'b', 'b', 'b']), ['a', 'b']);
+  assert.deepEqual(await run(Array(20).fill('a')), ['a', 'a']);
+});
+
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
   const host = (platform, arch, version) => ({ platform, arch, ci: true, release: () => version });
   assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '27.2')));
