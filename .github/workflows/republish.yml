@@ -20,6 +20,8 @@ jobs:
   render:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -54,8 +56,12 @@ jobs:
           node complete-report.js ../site/desktop.json "$SOURCE_RUN"
           node render.js ../site/desktop.json
           mv ../site/desktop.html ../site/index.html
+      # Artifacts persist across attempts, and deployment rejects duplicate names.
+      - id: artifact
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: site
 
   deploy:
@@ -70,3 +76,5 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: deployment
+        with:
+          artifact_name: ${{ needs.render.outputs.artifact }}

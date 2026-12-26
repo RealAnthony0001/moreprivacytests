@@ -6,9 +6,10 @@ const { exec, execSync, execAsync, sleepMs, browserProfilePath, killProcessesWit
 const systemNetworkSettings = require('./system-network-settings');
 const path = require('node:path');
 const { macOSdefaultBrowserSettings, installedBuild } = require('./desktop-constants');
-const { validateExtensionId, writeExternalExtension, enableInstalledExtension } = require('./chrome-extension');
+const { validateExtensionId, writeExternalExtension, enableInstalledExtension, waitForDevToolsEndpoint } = require('./chrome-extension');
 
 const defaultBinaryPath = 'Contents/MacOS';
+const quitTimeoutMs = 30000;
 
 const profileFlags = {
   chromium: '--no-first-run --no-default-browser-check --user-data-dir=',
@@ -28,6 +29,7 @@ const browserPath = browserValues => {
 
 // global state
 let proxyUsageState = false;
+let proxyPort = null;
 let preferredNetworkService;
 
 const firefoxPreferenceEntries = () => {
@@ -110,6 +112,10 @@ class DesktopBrowser {
       this._profilePath = browserProfilePath(browser, this.channel);
       this._openUrlCommand = `open -a "${this._appPath}"`;
       this._launchCommand = `${this._openUrlCommand} --env ARDIA_DATA_DIR="${this._profilePath}"`;
+    } else if (browser === 'blood') {
+      // Headless: one shared browser keeps its profile, and pages open over DevTools.
+      this._profilePath = browserProfilePath(browser, this.channel);
+      this._command = `exec "${this._path}" serve --cdp --shared --no-first-page --port=0 --user-data-dir="${this._profilePath}"`;
     } else if (this._defaults.useOpen) {
       const openApp = `open -a "${this._appPath}"`;
       this._openUrlCommand = openApp;
@@ -172,6 +178,12 @@ class DesktopBrowser {
       await writeExternalExtension(this._profilePath, this._extensionId);
     }
     let launchCommand = this._launchCommand ?? this._command;
+    if (this.browser === 'blood') {
+      // A port left by the previous launch would send pages to a dead server.
+      await fsPromises.rm(path.join(this._profilePath, 'DevToolsActivePort'), { force: true });
+      // Blood Browser ignores the macOS proxy settings.
+      if (proxyPort) launchCommand += ` --proxy-server=http://127.0.0.1:${proxyPort}`;
+    }
     // Debugging port only until this profile enables the extension. Later
     // launches use the same flags as a stock run.
     if (this._extensionId && !this._extensionAcknowledged) {
@@ -224,14 +236,20 @@ class DesktopBrowser {
       throw new Error('browser not launched');
     }
     console.log(`openUrl: ${this.browser}`, url);
+    if (this.browser === 'blood') {
+      const { host } = new URL(await waitForDevToolsEndpoint(this._profilePath));
+      const response = await fetch(`http://${host}/json/new?${url}`, { method: 'PUT' });
+      if (!response.ok) throw new Error(`Cannot open a tab: ${response.status} ${await response.text()}`);
+      return;
+    }
     const openUrlCommand = this._openUrlCommand ?? this._command;
     exec(`${openUrlCommand} "${url}"`);
   }
 
-  async _forceKill () {
-    console.log(`kill: force-killing ${this._processName}`);
+  async _forceKill (signal = 'KILL') {
+    console.log(`kill: sending ${signal} to ${this._processName}`);
     try {
-      await execAsync(`pkill -9 -f ${JSON.stringify(this._processName)}`);
+      await execAsync(`pkill -${signal} -f ${JSON.stringify(this._processName)}`);
     } catch (e) {
       // Ignore exit 1: browser may already be gone.
       if (e.code !== 1) {
@@ -246,15 +264,20 @@ class DesktopBrowser {
   // hang on TCC mic modals from AudioContext. Fail closed: if the process is
   // still alive after the first attempt, force-kill once more; if it still
   // survives, throw instead of relaunching into a half-dead browser.
-  async kill (force = false) {
+  // A quit request that never returns is also cut off, then force-killed.
+  async kill (force = false, run = execAsync) {
     console.log(`kill: ${this.browser} (${this._appName})`);
     if (force || this._defaults.usePkill || this._defaults.basedOn === 'firefox') {
       await this._forceKill();
+    } else if (this.browser === 'blood') {
+      // No app to quit with AppleScript. TERM lets it save the profile.
+      await this._forceKill('TERM');
     } else {
       try {
-        await execAsync(`osascript -e 'quit app "${this._appPath}"'`);
+        await run(`osascript -e 'quit app "${this._appPath}"'`,
+          { timeout: quitTimeoutMs, killSignal: 'SIGKILL' });
       } catch (e) {
-        const detail = String(e.stderr ?? e.message);
+        const detail = e.killed ? `no reply after ${quitTimeoutMs / 1000} s` : String(e.stderr || e.message);
         // (-600) = app not running. Anything else (e.g. AppleEvent timeout
         // -1712) falls back to pkill so warm-up/teardown can't hang the job.
         if (!detail.includes('(-600)')) {
@@ -307,6 +330,7 @@ class DesktopBrowser {
       return;
     }
     proxyUsageState = enabled;
+    proxyPort = enabled ? port : null;
     preferredNetworkService ??= systemNetworkSettings.getPreferredNetworkService();
     const setting = { enabled };
     if (enabled) {

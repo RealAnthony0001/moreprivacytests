@@ -9,6 +9,7 @@ const { buildDate } = require('./build-date');
 const releasePath = (browser, version) => {
   if (!/^[0-9][a-zA-Z0-9.-]*$/.test(version)) return;
   if (browser === 'ardia') return `ardia-browser/ardia/releases/tags/v${version}`;
+  if (browser === 'blood') return `context-dot-dev/blood-browser/releases/tags/v${version}`;
   if (browser === 'brave') return `brave/brave-browser/releases/tags/v${version.replace(/^\d+\.(?=1\.\d+\.\d+$)/, '')}`;
   if (browser === 'helium') return `imputnet/helium-macos/releases/tags/${version}`;
   if (browser === 'ladybird') return `LadybirdBrowser/ladybird/releases/tags/${version}`;

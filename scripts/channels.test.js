@@ -7,7 +7,7 @@ const { parseBrowserKey, assertSupportedHost } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
-const { installBrowser, releaseUrl, ladybirdDownload } = require('./desktop-install');
+const { installBrowser, bundleBinary, verifyChecksum, releaseAsset, ladybirdDownload } = require('./desktop-install');
 
 const temporaryDirectory = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'channel-test-'));
@@ -21,8 +21,8 @@ const addApp = (dir, name) => {
   fs.writeFileSync(path.join(contents, 'Info.plist'), '');
 };
 
-test('only the six desktop browsers are selected', () => {
-  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
+test('only the seven desktop browsers are selected', () => {
+  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'blood', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
   assert.throws(() => parseBrowserKey('chrome-nightly'));
   const desktop = DEFAULT_BROWSERS.map(key => key + '-1.json');
   assert.deepEqual(bucketFiles([...desktop, 'brave-private-2.json',
@@ -65,12 +65,27 @@ test('install and launch use the same channel order', async t => {
 test('select only Apple Silicon GitHub downloads', () => {
   for (const [browser, names] of [
     ['helium', ['helium_1_x86_64-macos.dmg', 'helium_1_arm64-macos.dmg']],
-    ['ardia', ['Ardia-1-x86_64.dmg', 'Ardia-1.dmg']]
+    ['ardia', ['Ardia-1-x86_64.dmg', 'Ardia-1.dmg']],
+    ['blood', ['blood-browser-linux-arm64.gz', 'blood-browser-macos-arm64.gz']]
   ]) {
     const assets = names.map(name => ({ name, browser_download_url: name }));
-    assert.equal(releaseUrl(browser, { tag_name: 'v1', assets }), names[1]);
-    assert.throws(() => releaseUrl(browser, { tag_name: 'v1', assets: assets.slice(0, 1) }), /No arm64/);
+    assert.equal(releaseAsset(browser, { tag_name: 'v1', assets }).name, names[1]);
+    assert.throws(() => releaseAsset(browser, { tag_name: 'v1', assets: assets.slice(0, 1) }), /No arm64/);
   }
+});
+
+test('a verified Blood Browser binary becomes a versioned app bundle', async t => {
+  const appDir = temporaryDirectory(t);
+  const archive = path.join(appDir, 'archive');
+  fs.writeFileSync(archive, 'abc');
+  await verifyChecksum(archive, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  await assert.rejects(verifyChecksum(archive, '0'.repeat(64)), /Checksum mismatch/);
+  await assert.rejects(verifyChecksum(archive, undefined), /Checksum mismatch/);
+  const app = path.join(appDir, 'Blood Browser.app');
+  await bundleBinary('#!/bin/sh\necho blood-browser 1.2.3\n', app, 'blood-browser');
+  const browser = new DesktopBrowser({ browser: 'blood', appDir });
+  assert.equal(browser._path, path.join(app, 'Contents/MacOS/blood-browser'));
+  assert.equal(await browser.version(), '1.2.3');
 });
 
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
@@ -166,6 +181,22 @@ test('Safari shutdown tracks only the main browser executable', t => {
   }
 });
 
+test('a quit request that never returns is timed out and force-killed', async t => {
+  const appDir = temporaryDirectory(t);
+  addApp(appDir, 'Safari');
+  const browser = new DesktopBrowser({ browser: 'safari', appDir });
+  let forced = 0;
+  browser._forceKill = async () => { forced++; };
+  browser._logRunningProcesses = async () => [];
+  await browser.kill(false, async (command, { timeout, killSignal }) => {
+    assert.match(command, /^osascript/);
+    assert.ok(timeout > 0 && timeout <= 60000);
+    assert.equal(killSignal, 'SIGKILL');
+    throw Object.assign(new Error('Command failed'), { killed: true, stderr: '' });
+  });
+  assert.equal(forced, 1);
+});
+
 test('cookie read timeout repeats both pages once in a new session', async () => {
   const { runCookiePages } = require('./tracking-cookie-test');
   const calls = [];
@@ -243,7 +274,7 @@ test('publishing fills only missing browsers from their newest usable report', (
   const report = (...names) => ({
     all_tests: names.map(browser => ({ browser, reportedVersion: '1', testResults: { ok: true } }))
   });
-  const current = report('brave', 'firefox', 'ardia', 'safari');
+  const current = report('brave', 'firefox', 'ardia', 'blood', 'safari');
   const recent = report('firefox', 'helium', 'helium', 'ladybird');
   recent.all_tests[3].testResults = {};
   const older = report('helium', 'ladybird');
