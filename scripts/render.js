@@ -80,7 +80,7 @@ const htmlTable = ({ headers, body, className }) => {
         const description = (item.description ?? '').replaceAll(/\s+/g, ' ').trim();
         className = firstSubheading ? 'first subheading' : 'subheading';
         elements.push(`
-        <th colspan="8" class="${className} tooltipParent">
+        <th colspan="${headers.length}" class="${className} tooltipParent">
           <div>
             <span class="subheading-title">${escapeHtml(item.subheading)}</span>
             <span class="tagline">${item.tagline}</span>
