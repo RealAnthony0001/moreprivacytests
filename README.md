@@ -31,7 +31,7 @@ Or set `WEBSITE_DIR` to that checkout. Running tests only requires this reposito
 
 ## Automated comparisons
 
-[GitHub Actions](https://github.com/RealAnthony0001/moreprivacytests/actions/workflows/desktop-tests.yml) runs the desktop suite on pushes to main, daily at midnight UTC and on manual dispatch. After installation, each job checks the previous completed, non-cancelled main run. If both trials for the same browser and channel come from the same runner image and match the installed version, it reuses the corresponding trial and skips testing. Missing or incomplete pairs trigger fresh tests. Select **Test even unchanged browser versions** on manual dispatch to refresh all results.
+[GitHub Actions](https://github.com/RealAnthony0001/moreprivacytests/actions/workflows/desktop-tests.yml) runs the desktop suite on pushes to main, daily at midnight UTC and on manual dispatch. After installation, each job checks the newest completed, non-cancelled main run that has a report. If both trials for the same browser and channel come from the same runner image and match the installed version, it reuses the corresponding trial and skips testing. Missing or incomplete pairs trigger fresh tests. Select **Test even unchanged browser versions** on manual dispatch to refresh all results.
 
 The HTTP/3 preflight checks run on Ubuntu 24.04. Each newly tested browser runs twice on independent Apple Silicon (ARM64) runners using macOS 27 (GitHub’s `xcode-27` label). The two trials support fingerprint consistency checks. It groups completed trials by browser and channel, then deploys [the report](https://realanthony0001.github.io/moreprivacytests/) and [raw JSON](https://realanthony0001.github.io/moreprivacytests/desktop.json) to GitHub Pages.
 
