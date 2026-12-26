@@ -85,7 +85,9 @@ test('a verified Blood Browser binary becomes a versioned app bundle', async t =
   await bundleBinary('#!/bin/sh\necho blood-browser 1.2.3\n', app, 'blood-browser');
   const browser = new DesktopBrowser({ browser: 'blood', appDir });
   assert.equal(browser._path, path.join(app, 'Contents/MacOS/blood-browser'));
-  assert.equal(await browser.version(), '1.2.3');
+  // Read the file directly because these tests also run on Linux.
+  assert.match(fs.readFileSync(path.join(app, 'Contents/Info.plist'), 'utf8'),
+    /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/);
 });
 
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
@@ -266,6 +268,54 @@ test('reuse preserves distinct trials only for a complete matching version and c
   assert.equal(select(pair.slice(1)), undefined);
   for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { testResults: {} }]) {
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
+  }
+});
+
+test('only new versions and missing trials request a macOS runner', async () => {
+  const { planTrials } = require('./plan-trials');
+  const row = (browser, channel, reportedVersion, extra) =>
+    ({ browser, channel, reportedVersion, runner: 'xcode-27', testResults: { ok: true }, ...extra });
+  const pair = (...args) => [row(...args), row(...args)];
+  const report = {
+    all_tests: [
+      ...pair('ardia', 'nightly', '1-nightly.2'), ...pair('brave', 'nightly', '160.1.104.26'),
+      ...pair('safari', 'dev', '259 (27.0)'), row('helium', 'beta', '2'),
+      ...pair('firefox', 'nightly', '1'), ...pair('ladybird', 'release', '3'),
+      ...pair('blood', 'release', '4', { runner: 'macos-26' })
+    ]
+  };
+  const latest = {
+    ardia: ['nightly', '1-nightly.2'],
+    brave: ['nightly', '1.104.26'],
+    safari: ['dev', '259'],
+    helium: ['beta', '2'],
+    firefox: ['nightly', '2'],
+    blood: ['release', '4']
+  };
+  const lookup = async browser => {
+    if (!latest[browser]) throw new Error('offline');
+    const [channel, version] = latest[browser];
+    return { channel, version };
+  };
+  const { include, reused } = await planTrials(report, lookup);
+  assert.deepEqual(include.map(({ browser, trial }) => `${browser}-${trial}`),
+    ['blood-1', 'firefox-1', 'ladybird-1', 'blood-2', 'firefox-2', 'helium-2', 'ladybird-2']);
+  assert.deepEqual(reused.map(({ name }) => name),
+    ['ardia-1.json', 'ardia-2.json', 'brave-1.json', 'brave-2.json', 'helium-1.json', 'safari-1.json', 'safari-2.json']);
+  assert.equal((await planTrials(undefined, lookup)).include.length, DEFAULT_BROWSERS.length * 2);
+});
+
+test('published versions are read from each source and never guessed', async () => {
+  const { latestBuild } = require('./plan-trials');
+  for (const [browser, page, version] of [
+    ['ardia', '{"body":"Now 0.2.53-nightly.10: its notes"}', '0.2.53-nightly.10'],
+    ['brave', '1.104.26\n', '1.104.26'],
+    ['firefox', '{"FIREFOX_NIGHTLY": "164.0a1"}', '164.0a1'],
+    ['safari', '<p class="a">Release</p>\n <p class="b">259</p>', '259'],
+    ['blood', '{"tag_name":"v0.1.1"}', '0.1.1']
+  ]) {
+    assert.equal((await latestBuild(browser, async () => page)).version, version);
+    await assert.rejects(latestBuild(browser, async () => '{"tag_name":""}'), /No published version/);
   }
 });
 

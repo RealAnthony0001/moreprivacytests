@@ -50,7 +50,7 @@ const releaseAsset = (browser, release) => {
 const ladybirdDownload = (manifest) => {
   const asset = [...manifest.releases]
     .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
-    .flatMap(release => release.downloads.map(file => ({ ...file, published: release.published })))
+    .flatMap(release => release.downloads.map(file => ({ ...file, published: release.published, version: release.version })))
     .find(file => file.platform === 'macOS' && file.architecture === 'arm64' && file.name.endsWith('.dmg'));
   if (!asset) throw new Error('No Ladybird DMG for macOS arm64');
   return asset;
