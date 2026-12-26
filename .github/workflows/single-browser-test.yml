@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - ardia
+          - blood
           - brave
           - firefox
           - helium
