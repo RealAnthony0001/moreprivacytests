@@ -123,6 +123,8 @@ jobs:
     needs: render-results
     if: ${{ !cancelled() && needs.render-results.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
     steps:
       - uses: actions/download-artifact@v6
         with:
@@ -135,8 +137,12 @@ jobs:
           mkdir site
           cp report/desktop.html site/index.html
           cp report/desktop.json site/desktop.json
+      # Artifacts persist across attempts, and deployment rejects duplicate names.
+      - id: artifact
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: site
 
   deploy:
@@ -153,3 +159,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.package-pages.outputs.artifact }}
