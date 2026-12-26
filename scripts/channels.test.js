@@ -96,7 +96,8 @@ test('Blood Browser pages reload only when they stay empty', async () => {
   const run = async (states) => {
     const loaded = [];
     await recoverStalledPages({
-      send: async (method, { url }) => {
+      send: async (method, { url, expression }) => {
+        if (expression?.includes('innerText')) return { result: { value: 'state' } };
         if (method === 'Page.navigate') return loaded.push(url);
         if (!states.length) throw new Error('closed');
         return { result: { value: states.shift() } };
