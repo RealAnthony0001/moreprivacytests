@@ -166,6 +166,22 @@ test('Safari shutdown tracks only the main browser executable', t => {
   }
 });
 
+test('a quit request that never returns is timed out and force-killed', async t => {
+  const appDir = temporaryDirectory(t);
+  addApp(appDir, 'Safari');
+  const browser = new DesktopBrowser({ browser: 'safari', appDir });
+  let forced = 0;
+  browser._forceKill = async () => { forced++; };
+  browser._logRunningProcesses = async () => [];
+  await browser.kill(false, async (command, { timeout, killSignal }) => {
+    assert.match(command, /^osascript/);
+    assert.ok(timeout > 0 && timeout <= 60000);
+    assert.equal(killSignal, 'SIGKILL');
+    throw Object.assign(new Error('Command failed'), { killed: true, stderr: '' });
+  });
+  assert.equal(forced, 1);
+});
+
 test('cookie read timeout repeats both pages once in a new session', async () => {
   const { runCookiePages } = require('./tracking-cookie-test');
   const calls = [];

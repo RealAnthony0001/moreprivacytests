@@ -9,6 +9,7 @@ const { macOSdefaultBrowserSettings, installedBuild } = require('./desktop-const
 const { validateExtensionId, writeExternalExtension, enableInstalledExtension } = require('./chrome-extension');
 
 const defaultBinaryPath = 'Contents/MacOS';
+const quitTimeoutMs = 30000;
 
 const profileFlags = {
   chromium: '--no-first-run --no-default-browser-check --user-data-dir=',
@@ -246,15 +247,17 @@ class DesktopBrowser {
   // hang on TCC mic modals from AudioContext. Fail closed: if the process is
   // still alive after the first attempt, force-kill once more; if it still
   // survives, throw instead of relaunching into a half-dead browser.
-  async kill (force = false) {
+  // A quit request that never returns is also cut off, then force-killed.
+  async kill (force = false, run = execAsync) {
     console.log(`kill: ${this.browser} (${this._appName})`);
     if (force || this._defaults.usePkill || this._defaults.basedOn === 'firefox') {
       await this._forceKill();
     } else {
       try {
-        await execAsync(`osascript -e 'quit app "${this._appPath}"'`);
+        await run(`osascript -e 'quit app "${this._appPath}"'`,
+          { timeout: quitTimeoutMs, killSignal: 'SIGKILL' });
       } catch (e) {
-        const detail = String(e.stderr ?? e.message);
+        const detail = e.killed ? `no reply after ${quitTimeoutMs / 1000} s` : String(e.stderr || e.message);
         // (-600) = app not running. Anything else (e.g. AppleEvent timeout
         // -1712) falls back to pkill so warm-up/teardown can't hang the job.
         if (!detail.includes('(-600)')) {
