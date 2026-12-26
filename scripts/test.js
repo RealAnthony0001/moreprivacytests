@@ -20,6 +20,7 @@ const { DesktopBrowser } = require('./desktop.js');
 const WebSocket = require('ws');
 const { runDeviceProbe } = require('./device-fingerprint-test');
 const { runCookiePages } = require('./tracking-cookie-test');
+const { runSessionProbe } = require('./session-test');
 const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey, assertSupportedHost } = require('./utils');
@@ -300,23 +301,25 @@ const analyzeSessionResults = (sameSessionResults, crossSessionResults) => {
 };
 
 // Run the cross-session state tests and return raw results.
+const sessionPageMs = 90000;
 const runSessionTestsRaw = async (browserSession) => {
-  await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=write&label=3p`);
-  await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=write&firstParty=true&label=1p`);
-  const sameSessionResults_3p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&label=3p`);
-  const sameSessionResults_1p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&firstParty=true&label=1p`);
+  await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=write&label=3p`, sessionPageMs);
+  await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=write&firstParty=true&label=1p`, sessionPageMs);
+  const sameSessionResults_3p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&label=3p`, sessionPageMs);
+  const sameSessionResults_1p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&firstParty=true&label=1p`, sessionPageMs);
   await sleepMs(5000);
   await browserSession.browser.restart();
   await sleepMs(1000);
-  const crossSessionResults_3p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&label=3p`);
-  const crossSessionResults_1p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&firstParty=true&label=1p`);
+  const crossSessionResults_3p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&label=3p`, sessionPageMs);
+  const crossSessionResults_1p = await runPageTest(browserSession, `${kIframeRootThird}/session.html?mode=read&firstParty=true&label=1p`, sessionPageMs);
   await sleepMs(5000);
   return { sameSessionResults_3p, crossSessionResults_3p, sameSessionResults_1p, crossSessionResults_1p };
 };
 
 // Run the cross-session state tests and return analyzed results.
 const runSessionTests = async (browserSession) => {
-  const { sameSessionResults_3p, crossSessionResults_3p, sameSessionResults_1p, crossSessionResults_1p } = await runSessionTestsRaw(browserSession);
+  const { sameSessionResults_3p, crossSessionResults_3p, sameSessionResults_1p, crossSessionResults_1p } = await runSessionProbe(
+    browserSession, () => runSessionTestsRaw(browserSession), () => resetBrowserSession(browserSession));
   const session_3p = analyzeSessionResults(sameSessionResults_3p, crossSessionResults_3p);
   const session_1p = analyzeSessionResults(sameSessionResults_1p, crossSessionResults_1p);
   return { session_3p, session_1p };

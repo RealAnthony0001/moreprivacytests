@@ -90,6 +90,26 @@ test('a verified Blood Browser binary becomes a versioned app bundle', async t =
     /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/);
 });
 
+test('Blood Browser pages reload only when they stay empty', async () => {
+  const { recoverStalledPages } = require('./blood-pages');
+  // Empty string: the page has a document. The last three errors end the watch.
+  const run = async (states) => {
+    const loaded = [];
+    await recoverStalledPages({
+      send: async (method, { url, expression }) => {
+        if (expression?.includes('innerText')) return { result: { value: 'state' } };
+        if (method === 'Page.navigate') return loaded.push(url);
+        if (!states.length) throw new Error('closed');
+        return { result: { value: states.shift() } };
+      }
+    }, 'session', () => {});
+    return loaded;
+  };
+  assert.deepEqual(await run(['', 'a', 'a', '', 'a', 'b', 'b', '']), []);
+  assert.deepEqual(await run(['a', 'a', 'a', '', 'b', 'b', 'b']), ['a', 'b']);
+  assert.deepEqual(await run(Array(20).fill('a')), ['a', 'a']);
+});
+
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
   const host = (platform, arch, version) => ({ platform, arch, ci: true, release: () => version });
   assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '27.2')));
@@ -222,6 +242,26 @@ test('cookie read timeout repeats both pages once in a new session', async () =>
   assert.deepEqual(calls, ['kill', 'reset', false]);
   calls.length = 0;
   await assert.rejects(runCookiePages(session, urls, async () => { throw Error('other'); }, reset), /other/);
+  assert.deepEqual(calls, []);
+});
+
+test('cross-session tests repeat once from the start in a new session', async () => {
+  const { runSessionProbe } = require('./session-test');
+  const calls = [];
+  const session = { browser: { kill: () => calls.push('kill'), launch: clean => calls.push(clean) } };
+  const reset = () => calls.push('reset');
+  const timeout = Object.assign(new Error('timeout'), { code: 'EVENT_TIMEOUT' });
+  let runs = 0;
+  assert.equal(await runSessionProbe(session, async () => {
+    if (++runs === 1) throw timeout;
+    return 'complete';
+  }, reset), 'complete');
+  assert.deepEqual(calls, ['kill', 'reset', false]);
+  calls.length = 0;
+  await assert.rejects(runSessionProbe(session, async () => { throw timeout; }, reset), timeout);
+  assert.deepEqual(calls, ['kill', 'reset', false]);
+  calls.length = 0;
+  await assert.rejects(runSessionProbe(session, async () => { throw new Error('other'); }, reset), /other/);
   assert.deepEqual(calls, []);
 });
 

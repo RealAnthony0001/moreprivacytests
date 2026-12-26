@@ -6,7 +6,8 @@ const { exec, execSync, execAsync, sleepMs, browserProfilePath, killProcessesWit
 const systemNetworkSettings = require('./system-network-settings');
 const path = require('node:path');
 const { macOSdefaultBrowserSettings, installedBuild } = require('./desktop-constants');
-const { validateExtensionId, writeExternalExtension, enableInstalledExtension, waitForDevToolsEndpoint } = require('./chrome-extension');
+const { validateExtensionId, writeExternalExtension, enableInstalledExtension } = require('./chrome-extension');
+const { openPage } = require('./blood-pages');
 
 const defaultBinaryPath = 'Contents/MacOS';
 const quitTimeoutMs = 30000;
@@ -237,9 +238,7 @@ class DesktopBrowser {
     }
     console.log(`openUrl: ${this.browser}`, url);
     if (this.browser === 'blood') {
-      const { host } = new URL(await waitForDevToolsEndpoint(this._profilePath));
-      const response = await fetch(`http://${host}/json/new?${url}`, { method: 'PUT' });
-      if (!response.ok) throw new Error(`Cannot open a tab: ${response.status} ${await response.text()}`);
+      await openPage(this._profilePath, url);
       return;
     }
     const openUrlCommand = this._openUrlCommand ?? this._command;
