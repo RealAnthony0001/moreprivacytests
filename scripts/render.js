@@ -437,12 +437,19 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   }
   const { headers, body } = table(results, previousCounts);
   const comparison = previousCounts
-    ? `<div class="comparison-note">Changes in parentheses are relative to the <a href="https://github.com/RealAnthony0001/moreprivacytests/actions/runs/${escapeHtml(process.env.PREVIOUS_RUN)}">previous run</a> on the same browser channel. Totals can change with test coverage.</div>`
+    ? `<div>(±n) Change since <a href="https://github.com/RealAnthony0001/moreprivacytests/actions/runs/${escapeHtml(process.env.PREVIOUS_RUN)}">previous run</a></div>`
     : '';
+  const estimated = results.all_tests.some(test => releaseDate(test).includes('≈'))
+    ? '<div>≈ Estimated date</div>'
+    : '';
+  const notes = [
+    comparison && 'Changes compare the same browser channel, and totals can change with test coverage.',
+    estimated && 'Estimated release dates come from the installer’s Last-Modified header.'
+  ].filter(Boolean).join(' ');
   const issueNumberPath = path.join(__dirname, 'issue-number');
   const issueNumberExists = fs.existsSync(issueNumberPath);
   const issueNumber = issueNumberExists ? fs.readFileSync(issueNumberPath).toString().trim() : undefined;
-  const leftHeaderText = process.env.GITHUB_RUN_NUMBER
+  const runText = process.env.GITHUB_RUN_NUMBER
     ? `Run ${process.env.GITHUB_RUN_NUMBER}`
     : issueNumber ? `No. ${issueNumber}` : '';
   const missing = Object.keys(macOSdefaultBrowserSettings)
@@ -453,21 +460,17 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
   console.log(results.platform);
   return `
     <div class="banner" id="issueBanner">
-      <div class="left-heading">${leftHeaderText}</div>
-      <div class="middle-heading">Open-source tests of web browser privacy.</div>
-      <div class="right-heading">Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
+      <div>Open-source tests of web browser privacy</div>
+      <div>${runText ? `${runText} · ` : ''}Updated ${results.timeStarted ? dateString(results.timeStarted) : '??'}</div>
     </div>
     ${coverage}
     <div class="banner" id="legend">
-      <div id="key">
-        <div><img class="marker good" alt="Passed" src=""> = Passed privacy test</div>
-        <div><img class="marker bad" alt="Failed" src=""> = Failed privacy test</div>
-        <div><img class="marker na" alt="Unsupported" src=""> = No such feature</div>
-      </div>
+      <div><img class="marker good" alt="" src=""> Passed</div>
+      <div><img class="marker bad" alt="" src=""> Failed</div>
+      <div><img class="marker na" alt="" src=""> No such feature</div>
+      ${estimated}
       ${comparison}
-      <div class="banner" id="instructions">
-        <div><span class="click-anywhere">(Click anywhere for more info.)</span></div>
-      </div>
+      <div id="instructions">Select any result for details</div>
     </div>` +
     htmlTable({
       headers,
@@ -478,6 +481,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
          Source version: <a href="https://github.com/RealAnthony0001/moreprivacytests/tree/${results.git}"
     >${results.git.slice(0, 8)}</a>.
     Raw data in <a href="${jsonFilename}">JSON</a>. Independent results based on <a href="https://github.com/privacytests/privacytests">PrivacyTests</a>.
+    ${notes}
     </p>` + `<script type="module">${tooltipScript}</script>`;
 };
 

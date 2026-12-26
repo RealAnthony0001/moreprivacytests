@@ -123,11 +123,6 @@ table.comparison-table tr th.detail {
 table.comparison-table tr:nth-child(n):nth-child(2) .detail {
   padding-top: 6px;
 }
-.comparison-note {
-  text-align: center;
-  flex-basis: 100%;
-  order: 1;
-}
 .result-counts img {
   width: 11px;
 }
@@ -245,12 +240,17 @@ table.comparison-table .date {
   flex-direction: row;
   display: flex;
 }
+.wrapper > .header {
+  padding-inline: 18px;
+}
 #issueBanner {
-  padding: 2px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding: 8px 18px 0;
   font-size: 12px;
   line-height: 16px;
   color: var(--date);
-  border-bottom: 1px solid var(--border);
 }
 #navBanner {
   font-weight: bold;
@@ -281,49 +281,30 @@ table.comparison-table .date {
   opacity: 100%;
 }
 #issueBanner + [role="status"] {
-  margin: 2px 12px 0;
+  margin: 2px 18px 0;
   font-size: 12px;
 }
 #legend {
   flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: 2px 20px;
-  padding: 4px 10px;
+  gap: 2px 18px;
+  padding: 6px 18px 8px;
   font-size: 12px;
   line-height: 16px;
   border-bottom: 1px solid var(--border);
-}
-#key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 18px;
 }
 #legend .marker {
   display: inline-block;
   vertical-align: middle;
 }
 #instructions {
-  padding: 0;
+  margin-left: auto;
   color: var(--date);
 }
 .dataPoint {
   display: inline-block;
   padding: 6px 0px;
   vertical-align: middle;
-}
-.left-heading {
-  text-align: start;
-  width: 25%;
-}
-.middle-heading {
-  text-align: center;
-  width: 50%;
-}
-.right-heading {
-  text-align: end;
-  width: 25%
 }
 .tooltipParent {
   cursor: pointer;
@@ -412,17 +393,10 @@ table.comparison-table .date {
   table.comparison-table tr td:first-child {
     font-size: 13px;
   }
-  #issueBanner {
-    flex-wrap: wrap;
+  #legend {
+    column-gap: 14px;
   }
-  .left-heading, .right-heading {
-    width: 50%;
-  }
-  .middle-heading {
-    order: 1;
-    width: 100%;
-  }
-  #legend, #key {
-    column-gap: 10px;
+  #instructions {
+    margin-left: 0;
   }
 }
