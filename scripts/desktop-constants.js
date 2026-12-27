@@ -43,6 +43,13 @@ const macOSdefaultBrowserSettings = {
       release: { name: 'Brave Browser', url: brave('release') }
     }
   },
+  chromium: {
+    binaryName: 'Chromium',
+    basedOn: 'chromium',
+    builds: {
+      nightly: { name: 'Chromium', snapshots: 'https://commondatastorage.googleapis.com/chromium-browser-snapshots/Mac_Arm' }
+    }
+  },
   firefox: {
     binaryName: 'firefox',
     basedOn: 'firefox',

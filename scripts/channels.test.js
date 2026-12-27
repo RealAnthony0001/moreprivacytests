@@ -21,8 +21,8 @@ const addApp = (dir, name) => {
   fs.writeFileSync(path.join(contents, 'Info.plist'), '');
 };
 
-test('only the seven desktop browsers are selected', () => {
-  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'blood', 'brave', 'firefox', 'helium', 'ladybird', 'safari']);
+test('only the eight desktop browsers are selected', () => {
+  assert.deepEqual(DEFAULT_BROWSERS, ['ardia', 'blood', 'brave', 'chromium', 'firefox', 'helium', 'ladybird', 'safari']);
   assert.throws(() => parseBrowserKey('chrome-nightly'));
   const desktop = DEFAULT_BROWSERS.map(key => key + '-1.json');
   assert.deepEqual(bucketFiles([...desktop, 'brave-private-2.json',
@@ -319,7 +319,7 @@ test('only new versions and missing trials request a macOS runner', async () => 
   const report = {
     all_tests: [
       ...pair('ardia', 'nightly', '1-nightly.2'), ...pair('brave', 'nightly', '160.1.104.26'),
-      ...pair('safari', 'dev', '259 (27.0)'), row('helium', 'beta', '2'),
+      ...pair('chromium', 'nightly', '162.0.8244.0'), ...pair('safari', 'dev', '259 (27.0)'), row('helium', 'beta', '2'),
       ...pair('firefox', 'nightly', '1'), ...pair('ladybird', 'release', '3'),
       ...pair('blood', 'release', '4', { runner: 'macos-26' })
     ]
@@ -327,6 +327,7 @@ test('only new versions and missing trials request a macOS runner', async () => 
   const latest = {
     ardia: ['nightly', '1-nightly.2'],
     brave: ['nightly', '1.104.26'],
+    chromium: ['nightly', '162.0.8244.0'],
     safari: ['dev', '259'],
     helium: ['beta', '2'],
     firefox: ['nightly', '2'],
@@ -341,7 +342,7 @@ test('only new versions and missing trials request a macOS runner', async () => 
   assert.deepEqual(include.map(({ browser, trial }) => `${browser}-${trial}`),
     ['blood-1', 'firefox-1', 'ladybird-1', 'blood-2', 'firefox-2', 'helium-2', 'ladybird-2']);
   assert.deepEqual(reused.map(({ name }) => name),
-    ['ardia-1.json', 'ardia-2.json', 'brave-1.json', 'brave-2.json', 'helium-1.json', 'safari-1.json', 'safari-2.json']);
+    ['ardia-1.json', 'ardia-2.json', 'brave-1.json', 'brave-2.json', 'chromium-1.json', 'chromium-2.json', 'helium-1.json', 'safari-1.json', 'safari-2.json']);
   assert.equal((await planTrials(undefined, lookup)).include.length, DEFAULT_BROWSERS.length * 2);
 });
 
@@ -359,12 +360,27 @@ test('published versions are read from each source and never guessed', async () 
   }
 });
 
+test('the Chromium version comes from the commit of its newest snapshot', async () => {
+  const { latestBuild } = require('./plan-trials');
+  const pages = {
+    'Mac_Arm/LAST_CHANGE': '1782713',
+    'Mac_Arm/1782713/REVISIONS': '{"got_revision":"d3a555d"}',
+    'chromium/d3a555d/chrome/VERSION': 'MAJOR=162\nMINOR=0\nBUILD=8244\nPATCH=0\n'
+  };
+  const read = async url => pages[Object.keys(pages).find(suffix => url.endsWith(suffix))];
+  assert.deepEqual(await latestBuild('chromium', read), { channel: 'nightly', version: '162.0.8244.0' });
+  pages['chromium/d3a555d/chrome/VERSION'] = 'MAJOR=162\n';
+  await assert.rejects(latestBuild('chromium', read), /No published version/);
+  pages['Mac_Arm/LAST_CHANGE'] = '<html>';
+  await assert.rejects(latestBuild('chromium', read), /Unexpected snapshot revision/);
+});
+
 test('publishing fills only missing browsers from their newest usable report', () => {
   const { completeReport } = require('./complete-report');
   const report = (...names) => ({
     all_tests: names.map(browser => ({ browser, reportedVersion: '1', testResults: { ok: true } }))
   });
-  const current = report('brave', 'firefox', 'ardia', 'blood', 'safari');
+  const current = report('brave', 'chromium', 'firefox', 'ardia', 'blood', 'safari');
   const recent = report('firefox', 'helium', 'helium', 'ladybird');
   recent.all_tests[3].testResults = {};
   const older = report('helium', 'ladybird');

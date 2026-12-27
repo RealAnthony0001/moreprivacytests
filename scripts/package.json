@@ -6,6 +6,7 @@
   "dependencies": {
     "@browser-logos/brave": "^3.0.13",
     "@browser-logos/brave-nightly": "^1.0.5",
+    "@browser-logos/chromium": "^2.0.1",
     "@browser-logos/firefox": "^3.0.10",
     "@browser-logos/firefox-nightly": "^3.0.6",
     "@browser-logos/safari": "^2.1.0",

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const minimist = require('minimist');
 const { macOSdefaultBrowserSettings, buildsFor } = require('./desktop-constants');
-const { ladybirdDownload } = require('./desktop-install');
+const { ladybirdDownload, snapshotUrl } = require('./desktop-install');
 const { readDesktopResults } = require('./render');
 
 const TRIALS = [1, 2];
@@ -22,14 +22,25 @@ const fetchText = async url => {
   return response.text();
 };
 
+// A snapshot is named by commit position, so read the version file at its commit.
+const snapshotVersion = async (snapshots, read) => {
+  const revision = await read(`${snapshots}/LAST_CHANGE`);
+  const commit = JSON.parse(await read(snapshotUrl(snapshots, revision, 'REVISIONS'))).got_revision;
+  const file = await read(`https://raw.githubusercontent.com/chromium/chromium/${commit}/chrome/VERSION`);
+  return file.match(/^MAJOR=(\d+)\nMINOR=(\d+)\nBUILD=(\d+)\nPATCH=(\d+)\s*$/)?.slice(1).join('.');
+};
+
 // The version of the first downloadable build, in the order the installer tries them.
 const latestBuild = async (browser, read = fetchText) => {
-  const build = buildsFor(browser).find(({ url, page, repo, manifest }) => url || page || repo || manifest);
+  const build = buildsFor(browser).find(({ url, page, repo, manifest, snapshots }) =>
+    url || page || repo || manifest || snapshots);
   let version;
   if (build.latest) {
     version = (await read(build.latest.url)).match(build.latest.pattern)?.[1];
   } else if (build.manifest) {
     version = ladybirdDownload(JSON.parse(await read(build.manifest))).version;
+  } else if (build.snapshots) {
+    version = await snapshotVersion(build.snapshots, read);
   } else if (build.repo) {
     const release = JSON.parse(await read(`https://api.github.com/repos/${build.repo}/releases/latest`));
     version = release.tag_name.replace(/^v/, '');

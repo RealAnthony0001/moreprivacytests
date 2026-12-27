@@ -56,7 +56,17 @@ const ladybirdDownload = (manifest) => {
   return asset;
 };
 
+// The project's own builds of its main branch, numbered by commit position.
+const snapshotUrl = (snapshots, revision, file) => {
+  if (!/^\d+$/.test(revision.trim())) throw new Error(`Unexpected snapshot revision: ${revision}`);
+  return `${snapshots}/${revision.trim()}/${file}`;
+};
+
 const getDownload = (browser, build) => {
+  if (build.snapshots) {
+    const revision = execFileSync('curl', ['-fsSL', `${build.snapshots}/LAST_CHANGE`], { encoding: 'utf8' });
+    return { url: snapshotUrl(build.snapshots, revision, 'chrome-mac.zip') };
+  }
   if (build.page) return { url: resolvePageReleaseDmgUrl({ url: build.page }) };
   if (!build.repo) return { url: build.url };
   const token = process.env.GITHUB_TOKEN;
@@ -121,6 +131,42 @@ const findPkgInMount = (mountPoint) => {
   return null;
 };
 
+// Replace an installed app only once its new copy is complete.
+const replaceApp = async (appBundle, directory, name) => {
+  const destApp = path.join(directory, `${name}.app`);
+  const staged = await fsPromises.mkdtemp(path.join(directory, '.install-'));
+  try {
+    const copy = path.join(staged, `${name}.app`);
+    execFileSync('cp', ['-R', appBundle, copy]);
+    await fsPromises.access(path.join(copy, 'Contents', 'Info.plist'));
+    await fsPromises.rm(destApp, { recursive: true, force: true });
+    await fsPromises.rename(copy, destApp);
+  } finally {
+    await fsPromises.rm(staged, { recursive: true, force: true });
+  }
+  return destApp;
+};
+
+const installFromZip = async (browserKey, build, directory = path.join(defaultAppDirectory, 'PrivacyTests')) => {
+  const { url, published } = getDownload(browserKey, build);
+  const temporary = await fsPromises.mkdtemp(path.join(os.tmpdir(), `${browserKey}-`));
+  try {
+    const archive = path.join(temporary, 'download.zip');
+    console.log(`Downloading ${browserKey} from ${url}`);
+    const date = buildDate(published, downloadFile(url, archive));
+    verifyInstaller(archive, 'ZIP');
+    const extracted = path.join(temporary, 'extracted');
+    execFileSync('ditto', ['-x', '-k', archive, extracted]);
+    // Snapshots keep the app in a folder named after the archive.
+    const appBundle = findAppBundle(path.join(extracted, path.basename(url, '.zip')), build.name);
+    await fsPromises.mkdir(directory, { recursive: true });
+    saveBuildDate(await replaceApp(appBundle, directory, build.name), date);
+    console.log(`Installed ${build.name}.app to ${directory}`);
+  } finally {
+    await fsPromises.rm(temporary, { recursive: true, force: true });
+  }
+};
+
 const installFromDmg = async (browserKey, build) => {
   const dmgPath = path.join(os.tmpdir(), `${browserKey}-${build.channel}.dmg`);
   const mountPoint = path.join(os.tmpdir(), `${browserKey}_mount`);
@@ -161,16 +207,7 @@ const installFromDmg = async (browserKey, build) => {
     }
 
     const appBundle = findAppBundle(mountPoint, build.name);
-    const staged = await fsPromises.mkdtemp(path.join(directory, '.install-'));
-    try {
-      const copy = path.join(staged, build.name + '.app');
-      execFileSync('cp', ['-R', appBundle, copy]);
-      await fsPromises.access(path.join(copy, 'Contents', 'Info.plist'));
-      await fsPromises.rm(destApp, { recursive: true, force: true });
-      await fsPromises.rename(copy, destApp);
-    } finally {
-      await fsPromises.rm(staged, { recursive: true, force: true });
-    }
+    await replaceApp(appBundle, directory, build.name);
     saveBuildDate(destApp, date);
     console.log(`Installed ${path.basename(destApp)} to ${directory}`);
   } finally {
@@ -223,15 +260,18 @@ const installBinary = async (browserKey, build, directory = path.join(defaultApp
   }
 };
 
-const installBuild = (browserKey, build) =>
-  build.binary ? installBinary(browserKey, build) : installFromDmg(browserKey, build);
+const installBuild = (browserKey, build) => {
+  if (build.binary) return installBinary(browserKey, build);
+  if (build.snapshots) return installFromZip(browserKey, build);
+  return installFromDmg(browserKey, build);
+};
 
 const installBrowser = async (browserKey, install = installBuild, directory = defaultAppDirectory) => {
   const { browser } = parseBrowserKey(browserKey);
   const errors = [];
   for (const build of buildsFor(browser)) {
     try {
-      if (build.url || build.page || build.repo || build.manifest) await install(browser, build);
+      if (build.url || build.page || build.repo || build.manifest || build.snapshots) await install(browser, build);
     } catch (error) {
       errors.push(error);
       console.warn(`${browser} ${build.channel} unavailable: ${error.message}`);
@@ -289,4 +329,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { installBrowser, installBinary, bundleBinary, verifyChecksum, releaseAsset, ladybirdDownload };
+module.exports = { installBrowser, installBinary, installFromZip, snapshotUrl, bundleBinary, verifyChecksum, releaseAsset, ladybirdDownload };
