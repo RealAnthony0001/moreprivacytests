@@ -6,10 +6,13 @@ const channels = ['nightly', 'dev', 'beta', 'release'];
 const firefox = product => `https://download.mozilla.org/?product=${product}-latest-ssl&os=osx&lang=en-US`;
 const brave = channel => `https://laptop-updates.brave.com/latest/osx/${channel}`;
 
+// `basedOn` selects how a browser is launched. `base` names the separate
+// browser it is built from, which the report shows with its version.
 const macOSdefaultBrowserSettings = {
   ardia: {
     binaryName: 'ardia',
     basedOn: 'ardia',
+    base: 'Chromium',
     useOpen: true,
     postLaunchDelay: 5000,
     builds: {
@@ -25,6 +28,7 @@ const macOSdefaultBrowserSettings = {
   brave: {
     usePkill: true,
     basedOn: 'chromium',
+    base: 'Chromium',
     builds: {
       nightly: {
         name: 'Brave Browser Nightly',
@@ -34,6 +38,13 @@ const macOSdefaultBrowserSettings = {
       dev: { name: 'Brave Browser Dev', url: brave('dev') },
       beta: { name: 'Brave Browser Beta', url: brave('beta') },
       release: { name: 'Brave Browser', url: brave('release') }
+    }
+  },
+  chromium: {
+    binaryName: 'Chromium',
+    basedOn: 'chromium',
+    builds: {
+      nightly: { name: 'Chromium', snapshots: 'https://commondatastorage.googleapis.com/chromium-browser-snapshots/Mac_Arm' }
     }
   },
   firefox: {
@@ -55,6 +66,7 @@ const macOSdefaultBrowserSettings = {
   helium: {
     binaryName: 'Helium',
     basedOn: 'chromium',
+    base: 'Chromium',
     builds: {
       nightly: { name: 'Helium Nightly', url: process.env.HELIUM_NIGHTLY_DMG_URL },
       dev: { name: 'Helium Dev', url: process.env.HELIUM_DEV_DMG_URL },
@@ -92,6 +104,11 @@ const buildsFor = browser => {
   return channels.filter(channel => builds[channel]).map(channel => ({ channel, ...builds[channel] }));
 };
 
+// Results saved before base versions were recorded must be measured again.
+// A null version was looked for but not found.
+const hasBaseVersion = ({ browser, baseVersion }) =>
+  !macOSdefaultBrowserSettings[browser].base || baseVersion !== undefined;
+
 const installedBuild = (browser, appDir = defaultAppDirectory) => {
   for (const build of buildsFor(browser)) {
     const directories = browser === 'safari' ? [appDir] : [path.join(appDir, 'PrivacyTests'), appDir];
@@ -106,4 +123,4 @@ const installedBuild = (browser, appDir = defaultAppDirectory) => {
   throw new Error(`No supported ${browser} build in ${appDir}. Run node desktop-install ${browser}`);
 };
 
-module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory, buildsFor, installedBuild };
+module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory, buildsFor, hasBaseVersion, installedBuild };

@@ -10,6 +10,7 @@ on:
         options:
           - ardia
           - brave
+          - chromium
           - firefox
           - helium
           - ladybird

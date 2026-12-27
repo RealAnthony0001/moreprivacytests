@@ -693,6 +693,7 @@ const runTests = async (
       timeStarted,
       buildDate: readBuildDate(browserSession.browser._appPath),
       reportedVersion: await browserSession.browser.version(),
+      baseVersion: browserSession.browser.baseVersion(),
       os: os.type(),
       os_version: os.version(),
       // GitHub Actions runs-on label (or other host id), when passed via --runner.

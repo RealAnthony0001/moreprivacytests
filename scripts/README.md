@@ -15,6 +15,7 @@ Run `sh updates.sh` before testing to fetch the latest available build of each b
 
 - Ardia defaults to Nightly and falls back to release.
 - Brave and Firefox try all four channels. Firefox Developer Edition counts as dev.
+- [Chromium](https://www.chromium.org/getting-involved/download-chromium/) uses the newest Apple Silicon snapshot of its main branch and counts as nightly. The project publishes several snapshots a day, and their version changes about daily. They are not signed by a developer, so after an update macOS may ask to let Chromium use its saved keychain entry.
 - [Helium](https://helium.computer/) currently distributes its public build as beta. Its latest macOS DMG is selected by CPU architecture. Optional trusted HTTPS overrides are `HELIUM_NIGHTLY_DMG_URL`, `HELIUM_DEV_DMG_URL` and `HELIUM_RELEASE_DMG_URL`. A local Helium Nightly.app or Helium Dev.app also takes priority.
 - [Ladybird](https://ladybird.org/download/) publishes an Apple Silicon macOS alpha. The installer uses the latest compatible public release and verifies its SHA-256 checksum. Locally installed Nightly, Dev or Beta bundles take priority. Ladybird uses the test account’s profile.
 - Safari Technology Preview counts as dev. If unavailable, the runner uses the system Safari version. Both use the test account's own profile.
@@ -28,6 +29,6 @@ CI=true node run-batch --repeats=1
 CI=true node run-batch --browsers=brave,safari --repeats=3
 ```
 
-The default batch runs five trials per browser and writes desktop.json and desktop.html under ../artifacts/desktop. Each trial records its channel and version. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
+The default batch runs five trials per browser and writes desktop.json and desktop.html under ../artifacts/desktop. Each trial records its channel and version, plus the Chromium version that Ardia, Brave and Helium are built from. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
 
 To combine separate trial files named like firefox-1.json, run `CI=true node render-multiple --dir=../artifacts --out-dir=..`. Keep the original JSON files for reproducibility.
