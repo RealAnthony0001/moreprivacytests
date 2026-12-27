@@ -31,7 +31,9 @@ jobs:
 
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" |
             jq -r '
-              [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] |
+              # Rendering fails when the missing trials leave a browser without results.
+              [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and
+                (.name | startswith("render-results") | not))] |
               length > 0 and all(.[];
                 (.name | startswith("desktop-tests (")) and
                 .conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0
