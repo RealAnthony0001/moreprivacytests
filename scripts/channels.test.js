@@ -110,6 +110,31 @@ test('Blood Browser pages reload only when they stay empty', async () => {
   assert.deepEqual(await run(Array(20).fill('a')), ['a', 'a']);
 });
 
+test('the base Chromium version comes from the framework', t => {
+  const { baseBrowser } = require('./render');
+  const appDir = temporaryDirectory(t);
+  const install = (name, framework, version, binary) => {
+    addApp(appDir, name);
+    const versions = path.join(appDir, `${name}.app/Contents/Frameworks/${framework}.framework/Versions`);
+    fs.mkdirSync(path.join(versions, version), { recursive: true });
+    fs.writeFileSync(path.join(versions, version, framework), binary);
+    fs.symlinkSync(version, path.join(versions, 'Current'));
+  };
+  const base = browser => new DesktopBrowser({ browser, appDir }).baseVersion();
+  install('Helium', 'Helium Framework', '159.0.8154.112', '');
+  assert.equal(base('helium'), '159.0.8154.112');
+  const brave = ' 160.1.104.14 Chrome/160.0.8195.60 160.0.8195.60 ';
+  install('Brave Browser', 'Brave Browser Framework', '160.1.104.14', brave);
+  assert.equal(base('brave'), '160.0.8195.60');
+  install('Brave Browser Nightly', 'Brave Browser Nightly Framework', '160.1.104.14', brave + '160.0.8195.61');
+  assert.equal(base('brave'), null);
+  addApp(appDir, 'Firefox');
+  assert.equal(base('firefox'), undefined);
+  assert.equal(baseBrowser({ browser: 'helium', baseVersion: '159.0.8154.112' }), 'Chromium 159.0.8154.112');
+  assert.equal(baseBrowser({ browser: 'brave', baseVersion: null }), 'Chromium');
+  assert.equal(baseBrowser({ browser: 'firefox' }), '');
+});
+
 test('require Apple Silicon and pin macOS 27 in Actions', () => {
   const host = (platform, arch, version) => ({ platform, arch, ci: true, release: () => version });
   assert.doesNotThrow(() => assertSupportedHost(host('darwin', 'arm64', '27.2')));
@@ -300,13 +325,13 @@ test('device probes retry abnormal closure once and propagate other errors', asy
 test('reuse preserves distinct trials only for a complete matching version and channel', () => {
   const { selectTrial } = require('./reuse-trial');
   const pair = [1, 2].map(id => ({
-    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', testResults: { id }
+    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', baseVersion: '159.0.8154.112', testResults: { id }
   }));
   const select = (rows, trial = 1) => selectTrial({ all_tests: rows }, 'helium', 'dev', '1.2', trial);
   assert.deepEqual(select(pair).all_tests, [pair[0]]);
   assert.deepEqual(select(pair, 2).all_tests, [pair[1]]);
   assert.equal(select(pair.slice(1)), undefined);
-  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { testResults: {} }]) {
+  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { baseVersion: undefined }, { testResults: {} }]) {
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
   }
 });
@@ -314,7 +339,7 @@ test('reuse preserves distinct trials only for a complete matching version and c
 test('only new versions and missing trials request a macOS runner', async () => {
   const { planTrials } = require('./plan-trials');
   const row = (browser, channel, reportedVersion, extra) =>
-    ({ browser, channel, reportedVersion, runner: 'xcode-27', testResults: { ok: true }, ...extra });
+    ({ browser, channel, reportedVersion, baseVersion: null, runner: 'xcode-27', testResults: { ok: true }, ...extra });
   const pair = (...args) => [row(...args), row(...args)];
   const report = {
     all_tests: [
@@ -343,6 +368,8 @@ test('only new versions and missing trials request a macOS runner', async () => 
     ['blood-1', 'firefox-1', 'ladybird-1', 'blood-2', 'firefox-2', 'helium-2', 'ladybird-2']);
   assert.deepEqual(reused.map(({ name }) => name),
     ['ardia-1.json', 'ardia-2.json', 'brave-1.json', 'brave-2.json', 'chromium-1.json', 'chromium-2.json', 'helium-1.json', 'safari-1.json', 'safari-2.json']);
+  delete report.all_tests[0].baseVersion;
+  assert.ok((await planTrials(report, lookup)).include.some(({ browser }) => browser === 'ardia'));
   assert.equal((await planTrials(undefined, lookup)).include.length, DEFAULT_BROWSERS.length * 2);
 });
 

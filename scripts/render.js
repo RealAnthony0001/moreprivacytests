@@ -158,6 +158,10 @@ const displayVersion = ({ browser, channel, reportedVersion, timeStarted }) =>
     ? '259 (27.0)'
     : reportedVersion;
 
+// The browser this one is built from, and its version if the trial recorded it.
+const baseBrowser = ({ browser, baseVersion }) =>
+  escapeHtml([macOSdefaultBrowserSettings[browser]?.base, baseVersion].filter(Boolean).join(' '));
+
 // Takes the results for tests on a specific browser,
 // and returns an HTML fragment that identifies the browser
 // in the header of its column.
@@ -406,6 +410,7 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
   });
   const details = detailRows([
     [extensions ? 'Browser version' : 'Version', bestResults.map(result => escapeHtml(displayVersion(result) || '???'))],
+    ['Based on', bestResults.map(baseBrowser)],
     ['Released', bestResults.map(releaseDate)],
     ['Tested', bestResults.map(testDate)]
   ]);
@@ -594,6 +599,7 @@ const aggregateRepeatedTrials = (results) => {
       if (aggregatedResults.has(key)) {
         const existing = aggregatedResults.get(key);
         if (!existing.buildDate || test.buildDate?.source === 'publisher') existing.buildDate = test.buildDate;
+        existing.baseVersion ??= test.baseVersion;
         const testResultsForRound = existing.testResults;
         if (testResultsForRound) {
           for (const subcategory of ['supercookies', 'session_1p', 'session_3p', 'device_fingerprinting',
@@ -713,4 +719,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { releaseDate, aggregateRepeatedTrials, render, contentPage, readDesktopResults };
+module.exports = { releaseDate, baseBrowser, aggregateRepeatedTrials, render, contentPage, readDesktopResults };

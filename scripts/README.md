@@ -30,6 +30,6 @@ CI=true node run-batch --repeats=1
 CI=true node run-batch --browsers=brave,safari --repeats=3
 ```
 
-The default batch runs five trials per browser and writes desktop.json and desktop.html under ../artifacts/desktop. Each trial records its channel and version. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
+The default batch runs five trials per browser and writes desktop.json and desktop.html under ../artifacts/desktop. Each trial records its channel and version, plus the Chromium version that Ardia, Brave and Helium are built from. Use `--app-dir` to select a different applications folder or `--categories=main,https` to select tests.
 
 To combine separate trial files named like firefox-1.json, run `CI=true node render-multiple --dir=../artifacts --out-dir=..`. Keep the original JSON files for reproducibility.

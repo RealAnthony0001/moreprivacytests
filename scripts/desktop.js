@@ -90,6 +90,24 @@ const safariPreviewVersion = (appPath, version) => {
   return version;
 };
 
+// Chromium's framework folder is named after its version. Brave names it after
+// its own version, so find the Chromium version compiled into the framework.
+const chromiumVersion = appPath => {
+  const frameworks = path.join(appPath, 'Contents/Frameworks');
+  const framework = fs.readdirSync(frameworks).find(name => name.endsWith(' Framework.framework'));
+  if (!framework) throw new Error(`No Chromium framework in ${appPath}`);
+  const current = fs.realpathSync(path.join(frameworks, framework, 'Versions/Current'));
+  const version = path.basename(current);
+  if (/^\d+\.0\.\d{4,}\.\d+$/.test(version)) return version;
+  const major = version.match(/^\d+(?=\.)/)?.[0];
+  if (!major) throw new Error(`Unexpected framework version ${version}`);
+  const matches = execFileSync('grep', ['-a', '-o', '-E', `${major}\\.0\\.[0-9]{4,}\\.[0-9]+`,
+    path.join(current, path.basename(framework, '.framework'))], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+  const versions = [...new Set(matches.trim().split('\n'))];
+  if (versions.length !== 1) throw new Error(`Several Chromium versions in ${framework}: ${versions.join(', ')}`);
+  return versions[0];
+};
+
 // A Browser object represents a browser we run tests on.
 class DesktopBrowser {
   constructor ({ browser, executablePath, appDir, extension }) {
@@ -229,6 +247,18 @@ class DesktopBrowser {
       }
     }
     return this._version;
+  }
+
+  // The version of the browser this one is built from, null if it cannot be
+  // read, or undefined if it has no base.
+  baseVersion () {
+    if (!this._defaults.base) return undefined;
+    try {
+      return chromiumVersion(this._appPath);
+    } catch (error) {
+      console.warn(`Cannot read the base version of ${this.browser}:`, error.message);
+      return null;
+    }
   }
 
   // Open the url in a new tab.
