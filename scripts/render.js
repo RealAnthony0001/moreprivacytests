@@ -397,21 +397,17 @@ const resultsToTable = (results, title, subtitle, desktopOnly, testMyBrowser, ex
     }
   }
   const byBrowser = new Map();
-  const totals = [];
   counts.forEach((count, index) => {
     const { browser, channel } = bestResults[index];
     const key = `${browser}/${channel}`;
     const previous = previousCounts?.get(key);
     headers[index + 1] += resultCounts(count, previous);
-    totals.push((count.passed + count.failed) +
-      change(count.passed + count.failed, previous && previous.passed + previous.failed));
     byBrowser.set(key, count);
   });
   const details = detailRows([
     [extensions ? 'Browser version' : 'Version', bestResults.map(result => escapeHtml(displayVersion(result) || '???'))],
     ['Released', bestResults.map(releaseDate)],
-    ['Tested', bestResults.map(testDate)],
-    ['Total scored', totals]
+    ['Tested', bestResults.map(testDate)]
   ]);
   return { headers, body: [...details, ...body], byBrowser };
 };
@@ -443,7 +439,7 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
     ? '<div>≈ Estimated date</div>'
     : '';
   const notes = [
-    comparison && 'Changes compare the same browser channel, and totals can change with test coverage.',
+    comparison && 'Changes compare the same browser channel, and counts can change with test coverage.',
     estimated && 'Estimated release dates come from the installer’s Last-Modified header.'
   ].filter(Boolean).join(' ');
   const issueNumberPath = path.join(__dirname, 'issue-number');
