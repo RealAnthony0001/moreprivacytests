@@ -7,6 +7,7 @@ const { parseBrowserKey, assertSupportedHost } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
+const { testRevision } = require('./desktop-constants');
 const { installBrowser, releaseUrl, ladybirdDownload } = require('./desktop-install');
 
 const temporaryDirectory = t => {
@@ -265,6 +266,117 @@ test('cross-session tests repeat once from the start in a new session', async ()
   assert.deepEqual(calls, []);
 });
 
+test('dead tracker links never count as blocked', async () => {
+  const { deadLink, markDeadTrackers } = require('./tracker-links');
+  const replies = (...statuses) => async () => {
+    const status = statuses.shift();
+    if (!status) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    return { status };
+  };
+  assert.equal(await deadLink('x', replies(404, 404, 404), 0), 'link returns 404');
+  assert.equal(await deadLink('x', replies(), 0), 'link cannot be reached (ENOTFOUND)');
+  assert.equal(await deadLink('x', replies(undefined, 404, 200), 0), undefined);
+  assert.equal(await deadLink('x', replies(403), 0), undefined);
+  const row = (url, passed) => ({ url, description: 'd', passed });
+  const trackers = { dead: row('dead', true), live: row('live', true), loaded: row('loaded', false) };
+  const checked = [];
+  const marked = await markDeadTrackers(trackers, async url => {
+    checked.push(url);
+    return url === 'dead' ? 'link returns 404' : undefined;
+  });
+  assert.deepEqual(checked, ['dead', 'live']);
+  assert.deepEqual(marked, { ...trackers, dead: { url: 'dead', description: 'd', testFailed: true, result: 'link returns 404' } });
+});
+
+test('neighboring runner addresses do not count as a hidden IP address', () => {
+  const { sameNetwork } = require('./ip-address');
+  for (const [a, b, same] of [
+    ['13.105.117.94', '13.105.117.95', true],
+    ['13.105.117.94', '::ffff:13.105.117.94', true],
+    ['13.105.117.94', '13.105.118.94', false],
+    ['13.105.117.94', '185.220.101.4', false],
+    ['13.105.117.94', '2001:db8::1', false],
+    ['2001:db8::1', '2001:db8::1', true]
+  ]) assert.equal(sameNetwork(a, b), same, `${a} ${b}`);
+});
+
+test('extra tracking parameters are scored from the page load that carried them', async () => {
+  const { extraParameters, runExtraQueryTests } = require('./query-parameter-test');
+  const opened = [];
+  const run = (removed, control, mainRemoved = false) => {
+    let target;
+    const browser = {
+      openUrl: async url => {
+        const page = await (await fetch(url)).text();
+        target = new URL(JSON.parse(page.match(/location\.href = (".*?");/)[1]));
+        opened.push(target.searchParams.get('sessionId'));
+        for (const name of removed) target.searchParams.delete(name);
+      }
+    };
+    const read = async () => ({ ...Object.fromEntries(target.searchParams), ...control });
+    return runExtraQueryTests({ browser, websocket: { _sessionId: 's1' } }, { gclid: { passed: mainRemoved } }, { read, polls: 2, pollMs: 0 });
+  };
+  const results = await run(['gbraid']);
+  assert.deepEqual(Object.keys(results), Object.keys(extraParameters));
+  assert.equal(results.gbraid.passed, true);
+  assert.equal(results.wbraid.passed, false);
+  assert.ok(results.wbraid.value);
+  assert.deepEqual(opened.splice(0), ['s1']);
+  const stale = await run([], { controlParam: 'controlValue' });
+  assert.ok(Object.values(stale).every(row => row.testFailed && row.passed === undefined));
+  assert.equal(opened.splice(0).length, 2);
+  const inactive = await run([], {}, true);
+  assert.ok(Object.values(inactive).every(row => row.testFailed && /main test/.test(row.result)));
+  assert.equal(opened.length, 2);
+  assert.equal((await run(['gclid', 'gbraid'], {}, true)).gbraid.passed, true);
+});
+
+test('a test missing from one browser still has a row', async () => {
+  const { contentPage } = require('./render');
+  const row = (browser, query) => ({ browser, channel: 'nightly', reportedVersion: '1', testResults: { query } });
+  const render = query => contentPage({
+    results: {
+      platform: 'Desktop',
+      git: 'abcdef12',
+      timeStarted: '2027-01-01T00:00:00Z',
+      all_tests: [row('brave', query), row('firefox', { gclid: { passed: false }, gbraid: { passed: false, description: 'd' } })]
+    },
+    title: 't',
+    basename: 'desktop',
+    tableTitle: 't'
+  });
+  const page = await render({ gclid: { passed: true } });
+  assert.match(page, /<div>gbraid<\/div>/);
+  assert.match(page, /No data for this browser/);
+  assert.doesNotMatch(page, /Test could not run/);
+  assert.match(await render({ gclid: { testFailed: true } }), /Test could not run/);
+});
+
+test('local settings pages report from both hosts and never fail the run', async () => {
+  const { runLocalSettingsPages } = require('./local-settings-test');
+  const { mergeSettingsFingerprintResults } = require('./settings-fingerprint-test');
+  const hosts = [];
+  const browser = {
+    openUrl: async url => {
+      const { origin, hostname } = new URL(url);
+      hosts.push(hostname);
+      assert.match(await (await fetch(url)).text(), /settings\.js/);
+      assert.match(await (await fetch(origin + '/settings.js')).text(), /Primary language/);
+      const header = await fetch(origin + '/accept-language', { headers: { 'Accept-Language': 'fr,en;q=0.5' } });
+      const value = await header.text();
+      await fetch(origin + '/results', { method: 'POST', body: JSON.stringify({ language: { value } }) });
+    }
+  };
+  assert.deepEqual(await runLocalSettingsPages({ browser }), Array(2).fill({ language: { value: 'fr,en;q=0.5' } }));
+  assert.deepEqual(hosts, ['localhost', '127.0.0.1']);
+  assert.deepEqual(await runLocalSettingsPages({ browser: { openUrl: async () => {} } }, 20), []);
+  const setting = (id, language) => ({ config: { languages: [id, id] }, results: language ? { 'Primary language': { value: language } } : {} });
+  const passed = (...settings) => mergeSettingsFingerprintResults(settings)['Primary language']?.passed;
+  assert.equal(passed(setting('en', 'en'), setting('fr', 'fr')), false);
+  assert.equal(passed(setting('en', 'en'), setting('fr', 'en')), true);
+  assert.equal(passed(setting('en', 'en'), setting('fr')), undefined);
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { releaseDate, aggregateRepeatedTrials } = require('./render');
@@ -300,13 +412,13 @@ test('device probes retry abnormal closure once and propagate other errors', asy
 test('reuse preserves distinct trials only for a complete matching version and channel', () => {
   const { selectTrial } = require('./reuse-trial');
   const pair = [1, 2].map(id => ({
-    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', baseVersion: '159.0.8154.112', testResults: { id }
+    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', baseVersion: '159.0.8154.112', testRevision, testResults: { id }
   }));
   const select = (rows, trial = 1) => selectTrial({ all_tests: rows }, 'helium', 'dev', '1.2', trial);
   assert.deepEqual(select(pair).all_tests, [pair[0]]);
   assert.deepEqual(select(pair, 2).all_tests, [pair[1]]);
   assert.equal(select(pair.slice(1)), undefined);
-  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { baseVersion: undefined }, { testResults: {} }]) {
+  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { baseVersion: undefined }, { testRevision: undefined }, { testRevision: testRevision - 1 }, { testResults: {} }]) {
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
   }
 });
@@ -314,7 +426,7 @@ test('reuse preserves distinct trials only for a complete matching version and c
 test('only new versions and missing trials request a macOS runner', async () => {
   const { planTrials } = require('./plan-trials');
   const row = (browser, channel, reportedVersion, extra) =>
-    ({ browser, channel, reportedVersion, baseVersion: null, runner: 'xcode-27', testResults: { ok: true }, ...extra });
+    ({ browser, channel, reportedVersion, baseVersion: null, runner: 'xcode-27', testRevision, testResults: { ok: true }, ...extra });
   const pair = (...args) => [row(...args), row(...args)];
   const report = {
     all_tests: [

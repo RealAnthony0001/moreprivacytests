@@ -2,6 +2,7 @@
 // on three first-party domains each time, then score stability vs farbling.
 // Screen size is tested separately (see screen-fingerprint-test.js).
 const systemSettings = require('./system-settings');
+const { runLocalSettingsPages } = require('./local-settings-test');
 const { sleepMs } = require('./utils');
 
 const settingsRoots = [
@@ -23,6 +24,9 @@ const settingsFingerprintConfigs = [
     timezone: 'Europe/Paris',
     // AZERTY vs QWERTZ — distinguishable via Keyboard Map API.
     keyboardLayout: 'French',
+    // static/localSettings.js looks for the second languages, de and es.
+    languages: ['en-US', 'de-DE'],
+    accentColor: 0, // red
     // Absent first, then install — avoids stale font-cache after deletion.
     testFontInstalled: false,
     // Side dock (autohide forced off) for Available screen width / left.
@@ -38,6 +42,8 @@ const settingsFingerprintConfigs = [
     id: 'B',
     timezone: 'Europe/Berlin',
     keyboardLayout: 'German',
+    languages: ['fr-FR', 'es-ES'],
+    accentColor: 3, // green
     testFontInstalled: true,
     dockOrientation: 'right',
     dockTileSize: dockTileSizeRight,
@@ -53,11 +59,12 @@ const log = (...args) => {
 };
 
 const settingLabel = ({
-  timezone, keyboardLayout, testFontInstalled,
+  timezone, keyboardLayout, languages, accentColor, testFontInstalled,
   dockOrientation, dockTileSize: tileSize, hideMenuBar, reducedMotion,
   reducedTransparency, increaseContrast
 }) =>
-  `${timezone}; keyboardLayout=${keyboardLayout}; ` +
+  `${timezone}; keyboardLayout=${keyboardLayout}; languages=${languages}; ` +
+  `accentColor=${accentColor}; ` +
   `testFontInstalled=${testFontInstalled}; dock=${dockOrientation}; ` +
   `dockTileSize=${tileSize}; hideMenuBar=${hideMenuBar}; ` +
   `reducedMotion=${reducedMotion}; reducedTransparency=${reducedTransparency}; ` +
@@ -70,6 +77,9 @@ const relevantSettingForProbe = {
   'Reduced transparency preference': ({ reducedTransparency }) => String(reducedTransparency),
   'Display contrast preference': ({ increaseContrast }) => String(increaseContrast),
   'Keyboard layout': ({ keyboardLayout }) => keyboardLayout,
+  'Primary language': ({ languages }) => languages[0],
+  'Additional languages': ({ languages }) => languages[1],
+  'System accent color': ({ accentColor }) => ({ 0: 'red', 3: 'green' })[accentColor],
   'Available screen width': ({ dockOrientation, dockTileSize: tileSize }) =>
     `${dockOrientation}@${tileSize}`,
   'Available screen height': ({ hideMenuBar }) => String(hideMenuBar),
@@ -86,6 +96,8 @@ const saveOriginalSettings = () => {
   originalSettings = {
     timezone: systemSettings.getTimezone(),
     keyboardLayout: systemSettings.getKeyboardLayout(),
+    languages: systemSettings.getLanguages(),
+    accentColor: systemSettings.getAccentColor(),
     testFontInstalled: systemSettings.getTestFontInstalled(),
     dockOrientation: systemSettings.getDockOrientation(),
     dockAutohide: systemSettings.getDockAutohide(),
@@ -109,6 +121,8 @@ const restoreOriginalSettings = () => {
     if (originalSettings.keyboardLayout) {
       systemSettings.setKeyboardLayout(originalSettings.keyboardLayout);
     }
+    systemSettings.setLanguages(originalSettings.languages);
+    systemSettings.setAccentColor(originalSettings.accentColor);
     systemSettings.setTestFontInstalled(originalSettings.testFontInstalled);
     systemSettings.setDockOrientation(originalSettings.dockOrientation);
     systemSettings.setDockAutohide(originalSettings.dockAutohide);
@@ -161,7 +175,8 @@ const mergeSettingsFingerprintResults = (perSetting) => {
     const items = perSetting
       .map(({ config, results }) => ({ config, result: results[name] }))
       .filter(({ result }) => result);
-    if (items.length === 0) {
+    // One setting alone cannot show whether the value follows it.
+    if (items.length < 2) {
       continue;
     }
     const values = items.map(({ result }) => result.value);
@@ -190,6 +205,8 @@ const mergeSettingsFingerprintResults = (perSetting) => {
 const applyConfig = (applied) => {
   systemSettings.setTimezone(applied.timezone);
   systemSettings.setKeyboardLayout(applied.keyboardLayout);
+  systemSettings.setLanguages(applied.languages);
+  systemSettings.setAccentColor(applied.accentColor);
   systemSettings.setTestFontInstalled(applied.testFontInstalled);
   systemSettings.setDockOrientation(applied.dockOrientation);
   systemSettings.setDockTileSize(applied.dockTileSize);
@@ -201,7 +218,8 @@ const applyConfig = (applied) => {
 
 // Apply each OS settings config, launch a fresh browser, run the three-domain
 // settings fingerprint page, then restore prior OS settings.
-const probeSettings = async (browserSession, config, runPageTest, resetSession) => {
+const probeSettings = async (browserSession, config, runPageTest, resetSession,
+  runLocalPages = async () => []) => {
   const probe = async () => {
     await browserSession.browser.launch(true);
     const relaunchBetweenDomains =
@@ -224,7 +242,10 @@ const probeSettings = async (browserSession, config, runPageTest, resetSession) 
           await browserSession.browser.launch(false);
         }
       }
-      return mergeDomainResults(perDomain);
+      return {
+        ...mergeDomainResults(perDomain),
+        ...mergeDomainResults(await runLocalPages(browserSession))
+      };
     } finally {
       await browserSession.browser.kill();
     }
@@ -252,7 +273,8 @@ const runSettingsFingerprintTests = async (browserSession, { runPageTest, resetS
       applyConfig(config);
       // Give the OS / browsers a moment to notice the new settings.
       await sleepMs(2000);
-      const results = await probeSettings(browserSession, config, runPageTest, resetSession);
+      const results = await probeSettings(browserSession, config, runPageTest, resetSession,
+        runLocalSettingsPages);
       perSetting.push({ config, results });
     }
     return { settings_fingerprinting: mergeSettingsFingerprintResults(perSetting) };
@@ -262,6 +284,7 @@ const runSettingsFingerprintTests = async (browserSession, { runPageTest, resetS
 };
 
 module.exports = {
+  mergeSettingsFingerprintResults,
   probeSettings,
   runSettingsFingerprintTests,
   saveOriginalSettings,

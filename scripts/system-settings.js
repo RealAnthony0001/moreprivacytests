@@ -90,8 +90,13 @@ const getLanguages = () => {
 };
 
 const setLanguages = (languages) => {
-  if (!Array.isArray(languages) || languages.length === 0) {
-    throw new Error('setLanguages requires a non-empty array');
+  if (!Array.isArray(languages)) {
+    throw new Error('setLanguages requires an array');
+  }
+  // getLanguages returns an empty list when the setting is absent.
+  if (languages.length === 0) {
+    if (getLanguages().length > 0) run('defaults delete -g AppleLanguages');
+    return [];
   }
   const args = languages.map(l => JSON.stringify(l)).join(' ');
   run(`defaults write -g AppleLanguages -array ${args}`);
@@ -103,6 +108,29 @@ const setLanguages = (languages) => {
   if (!ok) {
     throw new Error(
       `Failed to set AppleLanguages to ${JSON.stringify(languages)} (now ${JSON.stringify(actual)})`);
+  }
+  return actual;
+};
+
+// Accent color number (0 is red, 3 is green), or null for the default, which
+// has no key.
+const getAccentColor = () => {
+  try {
+    return parseInt(run('defaults read -g AppleAccentColor').trim(), 10);
+  } catch (e) {
+    return null;
+  }
+};
+
+const setAccentColor = (color) => {
+  if (color !== null) {
+    run(`defaults write -g AppleAccentColor -int ${color}`);
+  } else if (getAccentColor() !== null) {
+    run('defaults delete -g AppleAccentColor');
+  }
+  const actual = getAccentColor();
+  if (actual !== color) {
+    throw new Error(`Failed to set accent color to ${color} (now ${actual})`);
   }
   return actual;
 };
@@ -400,6 +428,8 @@ module.exports = {
   setTimezone,
   getLanguages,
   setLanguages,
+  getAccentColor,
+  setAccentColor,
   getReducedMotion,
   setReducedMotion,
   getReducedTransparency,

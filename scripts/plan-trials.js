@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const minimist = require('minimist');
-const { macOSdefaultBrowserSettings, buildsFor, hasBaseVersion } = require('./desktop-constants');
+const { macOSdefaultBrowserSettings, buildsFor, isCurrentTrial } = require('./desktop-constants');
 const { ladybirdDownload, snapshotUrl } = require('./desktop-install');
 const { readDesktopResults } = require('./render');
 
@@ -59,7 +59,7 @@ const publishedVersion = (browser, reported) => {
 
 const currentTrials = (report, browser, { channel, version }) => report.all_tests.filter(test =>
   test.browser === browser && test.channel === channel && !test.extension && test.runner === 'xcode-27' &&
-  test.reportedVersion && publishedVersion(browser, test.reportedVersion) === version && hasBaseVersion(test) &&
+  test.reportedVersion && publishedVersion(browser, test.reportedVersion) === version && isCurrentTrial(test) &&
   test.testResults && Object.keys(test.testResults).length).slice(0, TRIALS.length);
 
 // Anything uncertain is tested.
