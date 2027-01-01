@@ -21,6 +21,7 @@ const WebSocket = require('ws');
 const { runDeviceProbe } = require('./device-fingerprint-test');
 const { runCookiePages } = require('./tracking-cookie-test');
 const { runSessionProbe } = require('./session-test');
+const { sameNetwork } = require('./ip-address');
 const { markDeadTrackers } = require('./tracker-links');
 const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
@@ -222,7 +223,7 @@ const ipAddressTest = async (results) => {
   return {
     'IP address hidden': {
       description,
-      passed: ipAddress !== myIpAddress
+      passed: !sameNetwork(ipAddress, myIpAddress)
     }
   };
 };

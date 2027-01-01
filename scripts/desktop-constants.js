@@ -106,7 +106,7 @@ const buildsFor = browser => {
 
 // Increase this whenever a change to the tests can change their results, so
 // that trials saved before it are measured again.
-const testRevision = 1;
+const testRevision = 2;
 
 // Saved trials can stand in for a new run only if they ran the current tests.
 // A null base version was looked for but not found.

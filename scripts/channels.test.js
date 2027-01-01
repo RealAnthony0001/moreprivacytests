@@ -288,6 +288,18 @@ test('dead tracker links never count as blocked', async () => {
   assert.deepEqual(marked, { ...trackers, dead: { url: 'dead', description: 'd', testFailed: true, result: 'link returns 404' } });
 });
 
+test('neighboring runner addresses do not count as a hidden IP address', () => {
+  const { sameNetwork } = require('./ip-address');
+  for (const [a, b, same] of [
+    ['13.105.117.94', '13.105.117.95', true],
+    ['13.105.117.94', '::ffff:13.105.117.94', true],
+    ['13.105.117.94', '13.105.118.94', false],
+    ['13.105.117.94', '185.220.101.4', false],
+    ['13.105.117.94', '2001:db8::1', false],
+    ['2001:db8::1', '2001:db8::1', true]
+  ]) assert.equal(sameNetwork(a, b), same, `${a} ${b}`);
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { releaseDate, aggregateRepeatedTrials } = require('./render');
