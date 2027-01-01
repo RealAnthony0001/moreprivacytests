@@ -90,8 +90,13 @@ const getLanguages = () => {
 };
 
 const setLanguages = (languages) => {
-  if (!Array.isArray(languages) || languages.length === 0) {
-    throw new Error('setLanguages requires a non-empty array');
+  if (!Array.isArray(languages)) {
+    throw new Error('setLanguages requires an array');
+  }
+  // getLanguages returns an empty list when the setting is absent.
+  if (languages.length === 0) {
+    if (getLanguages().length > 0) run('defaults delete -g AppleLanguages');
+    return [];
   }
   const args = languages.map(l => JSON.stringify(l)).join(' ');
   run(`defaults write -g AppleLanguages -array ${args}`);

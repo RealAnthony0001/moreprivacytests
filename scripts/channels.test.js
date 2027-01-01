@@ -349,6 +349,31 @@ test('a test missing from one browser still has a row', async () => {
   assert.match(page, /No data for this browser/);
 });
 
+test('local settings pages report from both hosts and never fail the run', async () => {
+  const { runLocalSettingsPages } = require('./local-settings-test');
+  const { mergeSettingsFingerprintResults } = require('./settings-fingerprint-test');
+  const hosts = [];
+  const browser = {
+    openUrl: async url => {
+      const { origin, hostname } = new URL(url);
+      hosts.push(hostname);
+      assert.match(await (await fetch(url)).text(), /settings\.js/);
+      assert.match(await (await fetch(origin + '/settings.js')).text(), /Primary language/);
+      const header = await fetch(origin + '/accept-language', { headers: { 'Accept-Language': 'fr,en;q=0.5' } });
+      const value = await header.text();
+      await fetch(origin + '/results', { method: 'POST', body: JSON.stringify({ language: { value } }) });
+    }
+  };
+  assert.deepEqual(await runLocalSettingsPages({ browser }), Array(2).fill({ language: { value: 'fr,en;q=0.5' } }));
+  assert.deepEqual(hosts, ['localhost', '127.0.0.1']);
+  assert.deepEqual(await runLocalSettingsPages({ browser: { openUrl: async () => {} } }, 20), []);
+  const setting = (id, language) => ({ config: { languages: [id, id] }, results: language ? { 'Primary language': { value: language } } : {} });
+  const passed = (...settings) => mergeSettingsFingerprintResults(settings)['Primary language']?.passed;
+  assert.equal(passed(setting('en', 'en'), setting('fr', 'fr')), false);
+  assert.equal(passed(setting('en', 'en'), setting('fr', 'en')), true);
+  assert.equal(passed(setting('en', 'en'), setting('fr')), undefined);
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { releaseDate, aggregateRepeatedTrials } = require('./render');
