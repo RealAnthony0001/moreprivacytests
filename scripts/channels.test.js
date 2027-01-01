@@ -334,19 +334,22 @@ test('extra tracking parameters are scored from the page load that carried them'
 test('a test missing from one browser still has a row', async () => {
   const { contentPage } = require('./render');
   const row = (browser, query) => ({ browser, channel: 'nightly', reportedVersion: '1', testResults: { query } });
-  const page = await contentPage({
+  const render = query => contentPage({
     results: {
       platform: 'Desktop',
       git: 'abcdef12',
       timeStarted: '2027-01-01T00:00:00Z',
-      all_tests: [row('brave', { gclid: { passed: true } }), row('firefox', { gclid: { passed: false }, gbraid: { passed: false, description: 'd' } })]
+      all_tests: [row('brave', query), row('firefox', { gclid: { passed: false }, gbraid: { passed: false, description: 'd' } })]
     },
     title: 't',
     basename: 'desktop',
     tableTitle: 't'
   });
+  const page = await render({ gclid: { passed: true } });
   assert.match(page, /<div>gbraid<\/div>/);
   assert.match(page, /No data for this browser/);
+  assert.doesNotMatch(page, /Test could not run/);
+  assert.match(await render({ gclid: { testFailed: true } }), /Test could not run/);
 });
 
 test('local settings pages report from both hosts and never fail the run', async () => {

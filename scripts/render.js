@@ -467,6 +467,9 @@ const content = (results, jsonFilename, title, testMyBrowser, extensions) => {
       <div><img class="marker good" alt="" src=""> Passed</div>
       <div><img class="marker bad" alt="" src=""> Failed</div>
       <div><img class="marker na" alt="" src=""> No such feature</div>
+      ${body.some(row => Array.isArray(row) && row.some(cell => String(cell).includes('dataPoint test-failed')))
+        ? '<div><img class="marker test-failed" alt="" src=""> Test could not run</div>'
+        : ''}
       ${estimated}
       ${comparison}
       <div id="instructions">Select any result for details</div>
