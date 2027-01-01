@@ -26,6 +26,7 @@ const settingsFingerprintConfigs = [
     keyboardLayout: 'French',
     // static/localSettings.js looks for the second languages, de and es.
     languages: ['en-US', 'de-DE'],
+    accentColor: 0, // red
     // Absent first, then install — avoids stale font-cache after deletion.
     testFontInstalled: false,
     // Side dock (autohide forced off) for Available screen width / left.
@@ -42,6 +43,7 @@ const settingsFingerprintConfigs = [
     timezone: 'Europe/Berlin',
     keyboardLayout: 'German',
     languages: ['fr-FR', 'es-ES'],
+    accentColor: 3, // green
     testFontInstalled: true,
     dockOrientation: 'right',
     dockTileSize: dockTileSizeRight,
@@ -57,11 +59,12 @@ const log = (...args) => {
 };
 
 const settingLabel = ({
-  timezone, keyboardLayout, languages, testFontInstalled,
+  timezone, keyboardLayout, languages, accentColor, testFontInstalled,
   dockOrientation, dockTileSize: tileSize, hideMenuBar, reducedMotion,
   reducedTransparency, increaseContrast
 }) =>
   `${timezone}; keyboardLayout=${keyboardLayout}; languages=${languages}; ` +
+  `accentColor=${accentColor}; ` +
   `testFontInstalled=${testFontInstalled}; dock=${dockOrientation}; ` +
   `dockTileSize=${tileSize}; hideMenuBar=${hideMenuBar}; ` +
   `reducedMotion=${reducedMotion}; reducedTransparency=${reducedTransparency}; ` +
@@ -76,6 +79,7 @@ const relevantSettingForProbe = {
   'Keyboard layout': ({ keyboardLayout }) => keyboardLayout,
   'Primary language': ({ languages }) => languages[0],
   'Additional languages': ({ languages }) => languages[1],
+  'System accent color': ({ accentColor }) => ({ 0: 'red', 3: 'green' })[accentColor],
   'Available screen width': ({ dockOrientation, dockTileSize: tileSize }) =>
     `${dockOrientation}@${tileSize}`,
   'Available screen height': ({ hideMenuBar }) => String(hideMenuBar),
@@ -93,6 +97,7 @@ const saveOriginalSettings = () => {
     timezone: systemSettings.getTimezone(),
     keyboardLayout: systemSettings.getKeyboardLayout(),
     languages: systemSettings.getLanguages(),
+    accentColor: systemSettings.getAccentColor(),
     testFontInstalled: systemSettings.getTestFontInstalled(),
     dockOrientation: systemSettings.getDockOrientation(),
     dockAutohide: systemSettings.getDockAutohide(),
@@ -117,6 +122,7 @@ const restoreOriginalSettings = () => {
       systemSettings.setKeyboardLayout(originalSettings.keyboardLayout);
     }
     systemSettings.setLanguages(originalSettings.languages);
+    systemSettings.setAccentColor(originalSettings.accentColor);
     systemSettings.setTestFontInstalled(originalSettings.testFontInstalled);
     systemSettings.setDockOrientation(originalSettings.dockOrientation);
     systemSettings.setDockAutohide(originalSettings.dockAutohide);
@@ -200,6 +206,7 @@ const applyConfig = (applied) => {
   systemSettings.setTimezone(applied.timezone);
   systemSettings.setKeyboardLayout(applied.keyboardLayout);
   systemSettings.setLanguages(applied.languages);
+  systemSettings.setAccentColor(applied.accentColor);
   systemSettings.setTestFontInstalled(applied.testFontInstalled);
   systemSettings.setDockOrientation(applied.dockOrientation);
   systemSettings.setDockTileSize(applied.dockTileSize);

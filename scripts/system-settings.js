@@ -112,6 +112,29 @@ const setLanguages = (languages) => {
   return actual;
 };
 
+// Accent color number (0 is red, 3 is green), or null for the default, which
+// has no key.
+const getAccentColor = () => {
+  try {
+    return parseInt(run('defaults read -g AppleAccentColor').trim(), 10);
+  } catch (e) {
+    return null;
+  }
+};
+
+const setAccentColor = (color) => {
+  if (color !== null) {
+    run(`defaults write -g AppleAccentColor -int ${color}`);
+  } else if (getAccentColor() !== null) {
+    run('defaults delete -g AppleAccentColor');
+  }
+  const actual = getAccentColor();
+  if (actual !== color) {
+    throw new Error(`Failed to set accent color to ${color} (now ${actual})`);
+  }
+  return actual;
+};
+
 const readBoolDefault = (domain, key) => {
   try {
     const out = run(`defaults read ${domain} ${key}`).trim();
@@ -405,6 +428,8 @@ module.exports = {
   setTimezone,
   getLanguages,
   setLanguages,
+  getAccentColor,
+  setAccentColor,
   getReducedMotion,
   setReducedMotion,
   getReducedTransparency,
