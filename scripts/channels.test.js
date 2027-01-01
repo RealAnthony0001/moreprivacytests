@@ -300,6 +300,55 @@ test('neighboring runner addresses do not count as a hidden IP address', () => {
   ]) assert.equal(sameNetwork(a, b), same, `${a} ${b}`);
 });
 
+test('extra tracking parameters are scored from the page load that carried them', async () => {
+  const { extraParameters, runExtraQueryTests } = require('./query-parameter-test');
+  const opened = [];
+  const run = (removed, control, mainRemoved = false) => {
+    let target;
+    const browser = {
+      openUrl: async url => {
+        const page = await (await fetch(url)).text();
+        target = new URL(JSON.parse(page.match(/location\.href = (".*?");/)[1]));
+        opened.push(target.searchParams.get('sessionId'));
+        for (const name of removed) target.searchParams.delete(name);
+      }
+    };
+    const read = async () => ({ ...Object.fromEntries(target.searchParams), ...control });
+    return runExtraQueryTests({ browser, websocket: { _sessionId: 's1' } }, { gclid: { passed: mainRemoved } }, { read, polls: 2, pollMs: 0 });
+  };
+  const results = await run(['gbraid']);
+  assert.deepEqual(Object.keys(results), Object.keys(extraParameters));
+  assert.equal(results.gbraid.passed, true);
+  assert.equal(results.wbraid.passed, false);
+  assert.ok(results.wbraid.value);
+  assert.deepEqual(opened.splice(0), ['s1']);
+  const stale = await run([], { controlParam: 'controlValue' });
+  assert.ok(Object.values(stale).every(row => row.testFailed && row.passed === undefined));
+  assert.equal(opened.splice(0).length, 2);
+  const inactive = await run([], {}, true);
+  assert.ok(Object.values(inactive).every(row => row.testFailed && /main test/.test(row.result)));
+  assert.equal(opened.length, 2);
+  assert.equal((await run(['gclid', 'gbraid'], {}, true)).gbraid.passed, true);
+});
+
+test('a test missing from one browser still has a row', async () => {
+  const { contentPage } = require('./render');
+  const row = (browser, query) => ({ browser, channel: 'nightly', reportedVersion: '1', testResults: { query } });
+  const page = await contentPage({
+    results: {
+      platform: 'Desktop',
+      git: 'abcdef12',
+      timeStarted: '2027-01-01T00:00:00Z',
+      all_tests: [row('brave', { gclid: { passed: true } }), row('firefox', { gclid: { passed: false }, gbraid: { passed: false, description: 'd' } })]
+    },
+    title: 't',
+    basename: 'desktop',
+    tableTitle: 't'
+  });
+  assert.match(page, /<div>gbraid<\/div>/);
+  assert.match(page, /No data for this browser/);
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { releaseDate, aggregateRepeatedTrials } = require('./render');

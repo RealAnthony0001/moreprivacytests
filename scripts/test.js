@@ -22,6 +22,7 @@ const { runDeviceProbe } = require('./device-fingerprint-test');
 const { runCookiePages } = require('./tracking-cookie-test');
 const { runSessionProbe } = require('./session-test');
 const { sameNetwork } = require('./ip-address');
+const { runExtraQueryTests } = require('./query-parameter-test');
 const { markDeadTrackers } = require('./tracker-links');
 const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
@@ -269,7 +270,11 @@ const runMainTests = async (browserSession, categories) => {
     await openSessionUrl(browserSession, `${kIframeRootSame}/supercookies.html?mode=read&thirdparty=same`);
     const results = await resultsPromise;
     // Return the main results.
-    return { ...results, trackers: await markDeadTrackers(results.trackers) };
+    return {
+      ...results,
+      query: { ...results.query, ...await runExtraQueryTests(browserSession, results.query) },
+      trackers: await markDeadTrackers(results.trackers)
+    };
   } catch (e) {
     resultsPromise.catch(() => {});
     throw e;

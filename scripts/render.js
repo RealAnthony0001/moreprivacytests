@@ -301,20 +301,18 @@ test failed: ${joinIfArray(testFailed)}
 const resultsSection = ({ bestResults, counts, category, tooltipFunction }) => {
   //  console.log(results);
   const section = [];
-  const bestResultsForCategory = bestResults[0].testResults[category];
-  if (!bestResultsForCategory) {
-    return [];
-  }
-  // Dropped probes still present in older collected JSON (always-pass / no signal).
-  const omittedRowNames = new Set(['Math.tanh(0.123)']);
-  const rowNames = Object.keys(bestResultsForCategory)
-    .filter(name => !omittedRowNames.has(name))
-    .sort(Intl.Collator().compare);
   const resultMaps = bestResults
     .map(m => m.testResults[category]);
+  // Saved results of one browser can lack tests that were added later.
+  const allRows = Object.assign({}, ...resultMaps);
+  // Dropped probes still present in older collected JSON (always-pass / no signal).
+  const omittedRowNames = new Set(['Math.tanh(0.123)']);
+  const rowNames = Object.keys(allRows)
+    .filter(name => !omittedRowNames.has(name))
+    .sort(Intl.Collator().compare);
   for (const rowName of rowNames) {
     const row = [];
-    const description = bestResultsForCategory[rowName].description ?? '';
+    const description = allRows[rowName].description ?? '';
     row.push(`<td class="tooltipParent">
                 <div>${rowName}</div>
                 <pre class="tooltipText">${escapeHtml(description)}</pre>
