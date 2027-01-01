@@ -104,10 +104,14 @@ const buildsFor = browser => {
   return channels.filter(channel => builds[channel]).map(channel => ({ channel, ...builds[channel] }));
 };
 
-// Results saved before base versions were recorded must be measured again.
-// A null version was looked for but not found.
-const hasBaseVersion = ({ browser, baseVersion }) =>
-  !macOSdefaultBrowserSettings[browser].base || baseVersion !== undefined;
+// Increase this whenever a change to the tests can change their results, so
+// that trials saved before it are measured again.
+const testRevision = 1;
+
+// Saved trials can stand in for a new run only if they ran the current tests.
+// A null base version was looked for but not found.
+const isCurrentTrial = ({ browser, baseVersion, testRevision: revision }) => revision === testRevision &&
+  (!macOSdefaultBrowserSettings[browser].base || baseVersion !== undefined);
 
 const installedBuild = (browser, appDir = defaultAppDirectory) => {
   for (const build of buildsFor(browser)) {
@@ -123,4 +127,4 @@ const installedBuild = (browser, appDir = defaultAppDirectory) => {
   throw new Error(`No supported ${browser} build in ${appDir}. Run node desktop-install ${browser}`);
 };
 
-module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory, buildsFor, hasBaseVersion, installedBuild };
+module.exports = { macOSdefaultBrowserSettings, defaultAppDirectory, buildsFor, testRevision, isCurrentTrial, installedBuild };

@@ -21,6 +21,7 @@ const WebSocket = require('ws');
 const { runDeviceProbe } = require('./device-fingerprint-test');
 const { runCookiePages } = require('./tracking-cookie-test');
 const { runSessionProbe } = require('./session-test');
+const { markDeadTrackers } = require('./tracker-links');
 const { readBuildDate } = require('./build-date');
 const cookieProxy = require('./cookie-proxy');
 const { sleepMs, parseBrowserKey, assertSupportedHost } = require('./utils');
@@ -36,7 +37,7 @@ const {
   saveOriginalScreenSize,
   restoreOriginalScreenSize
 } = require('./screen-fingerprint-test');
-const { macOSdefaultBrowserSettings } = require('./desktop-constants');
+const { macOSdefaultBrowserSettings, testRevision } = require('./desktop-constants');
 const { validateExtensionId } = require('./chrome-extension');
 
 // ## Constants
@@ -267,7 +268,7 @@ const runMainTests = async (browserSession, categories) => {
     await openSessionUrl(browserSession, `${kIframeRootSame}/supercookies.html?mode=read&thirdparty=same`);
     const results = await resultsPromise;
     // Return the main results.
-    return results;
+    return { ...results, trackers: await markDeadTrackers(results.trackers) };
   } catch (e) {
     resultsPromise.catch(() => {});
     throw e;
@@ -694,6 +695,7 @@ const runTests = async (
       buildDate: readBuildDate(browserSession.browser._appPath),
       reportedVersion: await browserSession.browser.version(),
       baseVersion: browserSession.browser.baseVersion(),
+      testRevision,
       os: os.type(),
       os_version: os.version(),
       // GitHub Actions runs-on label (or other host id), when passed via --runner.

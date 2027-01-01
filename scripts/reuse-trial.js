@@ -1,13 +1,13 @@
 const fs = require('node:fs');
 const { DesktopBrowser } = require('./desktop');
-const { hasBaseVersion } = require('./desktop-constants');
+const { isCurrentTrial } = require('./desktop-constants');
 const { readDesktopResults } = require('./render');
 
 const selectTrial = (report, browser, channel, version, trial) => {
   const pair = report.all_tests.filter(test =>
     test.browser === browser && test.channel === channel && !test.extension);
   if (!version || pair.length !== 2 || !pair.every(test =>
-    test.runner === 'xcode-27' && test.reportedVersion === version && hasBaseVersion(test) &&
+    test.runner === 'xcode-27' && test.reportedVersion === version && isCurrentTrial(test) &&
     test.testResults && Object.keys(test.testResults).length)) return;
   const selected = pair[trial - 1];
   if (selected) return { ...report, all_tests: [selected] };

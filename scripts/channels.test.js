@@ -7,6 +7,7 @@ const { parseBrowserKey, assertSupportedHost } = require('./utils');
 const { DEFAULT_BROWSERS } = require('./run-batch');
 const { bucketFiles, removeMinorityVersions } = require('./render-multiple');
 const { DesktopBrowser } = require('./desktop');
+const { testRevision } = require('./desktop-constants');
 const { installBrowser, releaseUrl, ladybirdDownload } = require('./desktop-install');
 
 const temporaryDirectory = t => {
@@ -265,6 +266,28 @@ test('cross-session tests repeat once from the start in a new session', async ()
   assert.deepEqual(calls, []);
 });
 
+test('dead tracker links never count as blocked', async () => {
+  const { deadLink, markDeadTrackers } = require('./tracker-links');
+  const replies = (...statuses) => async () => {
+    const status = statuses.shift();
+    if (!status) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    return { status };
+  };
+  assert.equal(await deadLink('x', replies(404, 404, 404), 0), 'link returns 404');
+  assert.equal(await deadLink('x', replies(), 0), 'link cannot be reached (ENOTFOUND)');
+  assert.equal(await deadLink('x', replies(undefined, 404, 200), 0), undefined);
+  assert.equal(await deadLink('x', replies(403), 0), undefined);
+  const row = (url, passed) => ({ url, description: 'd', passed });
+  const trackers = { dead: row('dead', true), live: row('live', true), loaded: row('loaded', false) };
+  const checked = [];
+  const marked = await markDeadTrackers(trackers, async url => {
+    checked.push(url);
+    return url === 'dead' ? 'link returns 404' : undefined;
+  });
+  assert.deepEqual(checked, ['dead', 'live']);
+  assert.deepEqual(marked, { ...trackers, dead: { url: 'dead', description: 'd', testFailed: true, result: 'link returns 404' } });
+});
+
 test('build dates prefer publication over final installer modification and preserve trial grouping', () => {
   const { buildDate } = require('./build-date');
   const { releaseDate, aggregateRepeatedTrials } = require('./render');
@@ -300,13 +323,13 @@ test('device probes retry abnormal closure once and propagate other errors', asy
 test('reuse preserves distinct trials only for a complete matching version and channel', () => {
   const { selectTrial } = require('./reuse-trial');
   const pair = [1, 2].map(id => ({
-    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', baseVersion: '159.0.8154.112', testResults: { id }
+    browser: 'helium', channel: 'dev', runner: 'xcode-27', reportedVersion: '1.2', baseVersion: '159.0.8154.112', testRevision, testResults: { id }
   }));
   const select = (rows, trial = 1) => selectTrial({ all_tests: rows }, 'helium', 'dev', '1.2', trial);
   assert.deepEqual(select(pair).all_tests, [pair[0]]);
   assert.deepEqual(select(pair, 2).all_tests, [pair[1]]);
   assert.equal(select(pair.slice(1)), undefined);
-  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { baseVersion: undefined }, { testResults: {} }]) {
+  for (const change of [{ runner: 'macos-26' }, { browser: 'brave' }, { channel: 'release' }, { reportedVersion: '1.3' }, { baseVersion: undefined }, { testRevision: undefined }, { testRevision: testRevision - 1 }, { testResults: {} }]) {
     assert.equal(select([pair[0], { ...pair[1], ...change }]), undefined);
   }
 });
@@ -314,7 +337,7 @@ test('reuse preserves distinct trials only for a complete matching version and c
 test('only new versions and missing trials request a macOS runner', async () => {
   const { planTrials } = require('./plan-trials');
   const row = (browser, channel, reportedVersion, extra) =>
-    ({ browser, channel, reportedVersion, baseVersion: null, runner: 'xcode-27', testResults: { ok: true }, ...extra });
+    ({ browser, channel, reportedVersion, baseVersion: null, runner: 'xcode-27', testRevision, testResults: { ok: true }, ...extra });
   const pair = (...args) => [row(...args), row(...args)];
   const report = {
     all_tests: [
